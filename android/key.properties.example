@@ -1,0 +1,6 @@
+# Copy to android/key.properties and fill in your own values.
+# key.properties is gitignored — never commit real credentials.
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=upload
+storeFile=upload-keystore.p12
