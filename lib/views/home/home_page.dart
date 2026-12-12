@@ -12,6 +12,9 @@ import '../../controllers/home_controller.dart';
 import '../../models/enums.dart';
 import '../../utils/constants.dart';
 import '../widgets/app_avatar.dart';
+import '../widgets/app_bottom_sheet.dart';
+import '../widgets/app_button.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/state_view.dart';
 
 class HomePage extends StatelessWidget {
@@ -23,21 +26,47 @@ class HomePage extends StatelessWidget {
     final auth = Get.find<AuthController>();
 
     Future<void> confirmSignOut() async {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showAppBottomSheet<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Keluar dari akun?'),
-          content: const Text('Kamu perlu masuk lagi untuk memakai Schemon.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
+        title: 'Keluar dari akun?',
+        subtitle: 'Kamu perlu masuk lagi untuk memakai Schemon.',
+        builder: (sheetContext) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline,
+              color: Theme.of(sheetContext).colorScheme.primary,
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Keluar'),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Jadwal dan riwayat tetap tersimpan di akun, kamu tidak '
+                'kehilangan data.',
+                style: Theme.of(sheetContext).textTheme.bodyMedium,
+              ),
             ),
           ],
+        ),
+        footer: Builder(
+          builder: (sheetContext) => Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'Batal',
+                  variant: AppButtonVariant.ghost,
+                  onPressed: () => Navigator.pop(sheetContext, false),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: AppButton(
+                  label: 'Keluar',
+                  variant: AppButtonVariant.dangerSolid,
+                  onPressed: () => Navigator.pop(sheetContext, true),
+                ),
+              ),
+            ],
+          ),
         ),
       );
       if (confirmed == true) await auth.signOut();
@@ -46,7 +75,35 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: Obx(() {
-          if (home.isLoading.value) return StateView.loading();
+          if (home.isLoading.value) {
+            return ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              children: [
+                Skeleton(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      SkeletonLine(width: 120, height: 14),
+                      SizedBox(height: 8),
+                      SkeletonLine(width: 200, height: 22),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const SkeletonProfileCard(),
+                const SizedBox(height: 12),
+                const SkeletonStatsCard(),
+                const SizedBox(height: 12),
+                const Skeleton(
+                  child: SkeletonBox(
+                    width: double.infinity,
+                    height: 120,
+                    radius: 16,
+                  ),
+                ),
+              ],
+            );
+          }
 
           final error = home.errorMessage.value;
           if (error != null && home.user == null) {
