@@ -1,0 +1,102 @@
+/// Klien HTTP ke Schemon API: membungkus envelope `{data}` / `{error}`.
+library;
+
+import 'package:dio/dio.dart';
+
+import '../models/api_error.dart';
+import '../utils/constants.dart';
+import 'auth_interceptor.dart';
+import 'token_storage.dart';
+
+class ApiClient {
+  ApiClient(TokenStorage tokenStorage, {Dio? dio})
+    : dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: kBaseUrl,
+              contentType: Headers.jsonContentType,
+              validateStatus: (status) =>
+                  status != null && status >= 200 && status < 300,
+            ),
+          ) {
+    this.dio.interceptors.add(
+      AuthInterceptor(
+        tokenStorage,
+        baseUrl: kBaseUrl,
+        onSessionExpired: () => onSessionExpired?.call(),
+      ),
+    );
+  }
+
+  final Dio dio;
+
+  /// Dipanggil saat refresh token gagal — dipakai controller untuk paksa logout.
+  void Function()? onSessionExpired;
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
+      _send(() => dio.get(path, queryParameters: query));
+
+  Future<dynamic> post(String path, {Object? body}) =>
+      _send(() => dio.post(path, data: body));
+
+  Future<dynamic> patch(String path, {Object? body}) =>
+      _send(() => dio.patch(path, data: body));
+
+  Future<dynamic> delete(String path, {Object? body}) =>
+      _send(() => dio.delete(path, data: body));
+
+  Future<dynamic> _send(Future<Response<dynamic>> Function() request) async {
+    try {
+      final response = await request();
+      return _unwrap(response.data);
+    } on DioException catch (e) {
+      throw _toApiException(e);
+    }
+  }
+
+  dynamic _unwrap(dynamic body) {
+    if (body is Map && body.containsKey('data')) return body['data'];
+    return body;
+  }
+
+  /// Menerjemahkan kegagalan HTTP/jaringan menjadi [ApiException] dengan pesan
+  /// yang siap ditampilkan: pesan error API (Bahasa Indonesia) bila ada,
+  /// pesan koneksi untuk gangguan jaringan, sisanya pesan umum.
+  ApiException _toApiException(DioException e) {
+    final data = e.response?.data;
+    if (data is Map && data['error'] is Map) {
+      final error = data['error'] as Map;
+      final details = error['details'];
+      return ApiException(
+        code: error['code']?.toString() ?? 'UNKNOWN',
+        message: error['message']?.toString() ?? 'Terjadi kesalahan. Coba lagi.',
+        details: details is List
+            ? details
+                  .map((d) => ApiErrorDetail.fromJson(d as Map<String, dynamic>))
+                  .toList()
+            : null,
+        statusCode: e.response?.statusCode,
+      );
+    }
+
+    final networkTypes = {
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.sendTimeout,
+      DioExceptionType.receiveTimeout,
+      DioExceptionType.connectionError,
+    };
+    if (networkTypes.contains(e.type)) {
+      return const ApiException(
+        code: 'NETWORK_ERROR',
+        message: 'Tidak ada koneksi. Coba lagi setelah tersambung.',
+      );
+    }
+
+    return ApiException(
+      code: 'UNKNOWN',
+      message: 'Terjadi kesalahan. Coba lagi.',
+      statusCode: e.response?.statusCode,
+    );
+  }
+}
