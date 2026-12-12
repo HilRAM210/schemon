@@ -1,17 +1,74 @@
-# mobile
+# Schemon Mobile
 
-A new Flutter project.
+Aplikasi mobile Flutter (Android) untuk pencatat keuangan berbasis jadwal
+berulang: tagihan, langganan, cicilan, dan gaji. Terhubung ke **Schemon API**
+(REST) dengan login Google, penyimpanan lokal SQLite, dan push notification.
 
-## Getting Started
+## Kebutuhan
 
-This project is a starting point for a Flutter application.
+- Flutter SDK (Dart 3.13+)
+- Android: minSdk 23+, perangkat/emulator dengan Google Play Services (untuk login Google)
+- Akses ke proyek Google Cloud `schemon-517412` (mendaftarkan SHA-1 perangkat)
 
-A few resources to get you started if this is your first Flutter project:
+## Menjalankan
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+flutter pub get
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Pengujian
+
+```bash
+flutter test
+```
+
+## Build
+
+```bash
+flutter build apk --debug     # pengembangan
+flutter build apk --release  # rilis (membutuhkan android/key.properties)
+```
+
+## Struktur kode
+
+| Folder | Isi |
+|---|---|
+| `lib/app/` | Entry point, `GetMaterialApp`, route, theme |
+| `lib/models/` | Model data + `fromJson`/`toJson` sesuai kontrak API |
+| `lib/services/` | Klien API (dio), interceptor token, autentikasi Google, SQLite |
+| `lib/controllers/` | Controller GetX (state + logika bisnis) |
+| `lib/views/` | Layar dan widget tampilan |
+| `lib/utils/` | Konstanta, format, helper tanggal & JSON |
+
+Pemisahan mengikuti pola model / controller / view / service — widget tampilan
+tidak memuat logika bisnis.
+
+## Arsitektur singkat
+
+- **State management:** GetX (controller, binding, route).
+- **API:** semua request melewati satu klien dio dengan envelope
+  `{data}` / `{error: {code, message, details}}`; pesan error berbahasa
+  Indonesia langsung ditampilkan ke pengguna.
+- **Autentikasi:** Google Sign-In (ID token) → access token JWT 15 menit +
+  refresh token rotasi 30 hari. Refresh otomatis (single-flight) saat token
+  kedaluwarsa; token disimpan di secure storage sehingga sesi bertahan setelah
+  aplikasi ditutup.
+- **Penyimpanan lokal:** SQLite (sqflite) sebagai cache offline.
+- **Fitur perangkat:** push notification FCM (registrasi device ke API) dan
+  notifikasi pengingat jadwal.
+- **Tema:** terang / gelap / sistem, mengikuti preferensi pengguna di akun.
+
+## Konfigurasi
+
+| Nilai | Lokasi |
+|---|---|
+| Base URL API | `lib/utils/constants.dart` (`kBaseUrl`) |
+| Web client ID Google (audience ID token) | `lib/utils/constants.dart` (`kGoogleServerClientId`) |
+| Package Android | `com.schemon.app` (`android/app/build.gradle.kts`) |
+| Signing rilis | `android/key.properties` (tidak disimpan di git) |
+
+Catatan: `kGoogleServerClientId` harus web client OAuth dari proyek Google Cloud
+`apps` (schemon-517412) — jangan diganti dengan client ID dari
+`google-services.json` karena proyek FCM berbeda dengan proyek OAuth, dan
+server memvalidasi audience ID token.

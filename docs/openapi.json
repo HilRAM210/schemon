@@ -1,0 +1,1885 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Schemon API",
+    "version": "0.3.0",
+    "description": "REST API untuk aplikasi mobile Schemon (scheduled finance recorder).\n\n**Konvensi respons**\n- Sukses: `{ \"data\": ... }`\n- Error: `{ \"error\": { \"code\", \"message\", \"details?\" } }`\n\n**Autentikasi**: `POST /v1/auth/google` dengan ID token Google (native sign-in) → access token JWT (Bearer, 15 menit) + refresh token (30 hari, rotasi)."
+  },
+  "servers": [
+    { "url": "https://apischemon.hilram.com", "description": "Produksi" }
+  ],
+  "tags": [
+    { "name": "System", "description": "Health check & status" },
+    { "name": "Auth", "description": "Login Google, refresh token, logout" },
+    { "name": "User", "description": "Profil, pengaturan, device FCM, hapus akun" },
+    { "name": "Types", "description": "Kategori jadwal (Tagihan, Langganan, Cicilan, ...)" },
+    { "name": "Entries", "description": "Jadwal, aksi, dan riwayat pembayaran" },
+    { "name": "Actions", "description": "Aksi jadwal: bayar, lewati, hentikan, aktifkan, riwayat" },
+    { "name": "Dashboard", "description": "Beranda, kalender, pusat notifikasi" },
+    { "name": "Data", "description": "Cadangan: ekspor, impor, hapus semua jadwal" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health check",
+        "description": "Liveness + cek koneksi database. Mengembalikan 503 bila database tidak terhubung.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Service sehat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/HealthData" } }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database tidak terhubung",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/HealthData" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Spesifikasi OpenAPI",
+        "description": "Dokumen spesifikasi API ini (OpenAPI 3.1) dalam format JSON.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Spesifikasi OpenAPI",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    },
+    "/docs": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Swagger UI",
+        "description": "Dokumentasi interaktif (Swagger UI) untuk eksplorasi endpoint dari browser.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Halaman HTML Swagger UI",
+            "content": { "text/html": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    },
+    "/v1/auth/google": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login / daftar dengan Google",
+        "description": "Memverifikasi ID token Google (dari google_sign_in native). User baru otomatis dibuat + mendapat 4 tipe default (Tagihan, Langganan, Cicilan, Gaji).",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GoogleAuthRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil — token & profil user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/AuthResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/GoogleInvalid" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Rotasi refresh token",
+        "description": "Menukar refresh token dengan pasangan access + refresh token baru. Refresh token lama otomatis direvoke (tidak bisa dipakai dua kali).",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RefreshRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pasangan token baru",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/AuthResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/RefreshInvalid" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout",
+        "description": "Me-revoke refresh token bila dikirim. Tanpa body pun selalu sukses dari sisi klien.",
+        "security": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LogoutRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Profil user dari access token",
+        "responses": {
+          "200": {
+            "description": "Profil user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["user"],
+                      "properties": { "user": { "$ref": "#/components/schemas/User" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "tags": ["User"],
+        "summary": "Profil + statistik ringkas",
+        "description": "Paritas kartu profil di Pengaturan: jumlah jadwal aktif, tipe, dan riwayat.",
+        "responses": {
+          "200": {
+            "description": "Profil + statistik",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["user", "stats"],
+                      "properties": {
+                        "user": { "$ref": "#/components/schemas/User" },
+                        "stats": { "$ref": "#/components/schemas/UserStats" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "patch": {
+        "tags": ["User"],
+        "summary": "Ubah pengaturan user",
+        "description": "Semua field opsional. `defaultRem` dinormalisasi (dibersihkan, dibatasi H-0..H-7, urut menurun). `tz` divalidasi sebagai timezone IANA.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateMeRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pengaturan tersimpan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["user"],
+                      "properties": { "user": { "$ref": "#/components/schemas/User" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "tags": ["User"],
+        "summary": "Hapus akun permanen",
+        "description": "Menghapus akun dan SEMUA datanya (jadwal, riwayat, tipe, device). Wajib konfirmasi `HAPUS` (case-insensitive). Tidak bisa diurungkan.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeleteAccountRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Akun terhapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ConfirmationInvalid" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/me/devices": {
+      "post": {
+        "tags": ["User"],
+        "summary": "Daftarkan device untuk push notification",
+        "description": "FCM token yang sama didaftarkan ulang akan diupdate kepemilikannya (idempotent).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterDeviceRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Device terdaftar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/me/devices/{token}": {
+      "delete": {
+        "tags": ["User"],
+        "summary": "Hapus device (unregister push)",
+        "description": "Dipakai saat logout / FCM token mati. Hanya bisa menghapus device milik user yang sedang login.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "FCM token device",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Device terhapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": {
+            "description": "Device tidak ditemukan (code: DEVICE_NOT_FOUND)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/v1/types": {
+      "get": {
+        "tags": ["Types"],
+        "summary": "Daftar tipe jadwal",
+        "description": "Termasuk 4 tipe default untuk user baru (Tagihan, Langganan, Cicilan, Gaji) + jumlah jadwal pemakai (`usageCount`).",
+        "responses": {
+          "200": {
+            "description": "Daftar tipe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "types": { "type": "array", "items": { "$ref": "#/components/schemas/Type" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["Types"],
+        "summary": "Buat tipe jadwal",
+        "description": "`repeat` dipaksa true bila `tenorOn`. `exec=auto` hanya untuk `mode=fixed`. `rem` dinormalisasi (clamp H-0..H-7, dibatasi satu interval).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TypeInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tipe dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "type": { "$ref": "#/components/schemas/Type" } } } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/types/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+      ],
+      "get": {
+        "tags": ["Types"],
+        "summary": "Detail tipe",
+        "responses": {
+          "200": {
+            "description": "Detail tipe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "type": { "$ref": "#/components/schemas/Type" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Types"],
+        "summary": "Ubah tipe",
+        "description": "Field bersifat opsional. **Kuncian**: tipe yang dipakai ≥1 jadwal tidak boleh mengubah `direction`/`tenorOn` (409, code: TYPE_LOCKED).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TypeUpdate" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tipe diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "type": { "$ref": "#/components/schemas/Type" } } } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Direction/tenorOn terkunci (code: TYPE_LOCKED)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Types"],
+        "summary": "Hapus tipe",
+        "description": "Hanya untuk tipe yang tidak dipakai jadwal (409, code: TYPE_IN_USE).",
+        "responses": {
+          "200": {
+            "description": "Tipe terhapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Tipe masih dipakai jadwal (code: TYPE_IN_USE)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/v1/types/{id}/active": {
+      "patch": {
+        "tags": ["Types"],
+        "summary": "Aktif/nonaktifkan tipe",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["active"],
+                "properties": { "active": { "type": "boolean" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status tipe berubah",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "type": { "$ref": "#/components/schemas/Type" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries": {
+      "get": {
+        "tags": ["Entries"],
+        "summary": "Daftar jadwal (filter, search, sort, pagination)",
+        "description": "Paritas filter prototype: status `all` menyembunyikan yang selesai; `soon` mencakup `today`; `stopped` = selesai karena dihentikan. Search lintas nama jadwal, nama tipe, dan catatan.",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 60 }, "description": "Kata kunci pencarian" },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["all", "overdue", "soon", "done", "stopped"], "default": "all" } },
+          { "name": "direction", "in": "query", "schema": { "type": "string", "enum": ["all", "in", "out"], "default": "all" } },
+          { "name": "typeId", "in": "query", "schema": { "type": "string" }, "description": "Daftar uuid dipisah koma" },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["due", "amount", "name"], "default": "due" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar jadwal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["items", "total", "limit", "offset"],
+                      "properties": {
+                        "items": { "type": "array", "items": { "$ref": "#/components/schemas/Entry" } },
+                        "total": { "type": "integer" },
+                        "limit": { "type": "integer" },
+                        "offset": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["Entries"],
+        "summary": "Buat jadwal",
+        "description": "`direction` mengikuti tipe. `mode=open` -> nominal dipaksa 0. `exec=auto` hanya untuk `mode=fixed`. Tipe ber-tenor: `repeat` dipaksa true, `tenorTotal` default dari tipe. `anchorDay` dihitung dari `dueDate`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/EntryInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Jadwal dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "entry": { "$ref": "#/components/schemas/Entry" } } } }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tidak valid / tipe tidak aktif (code: VALIDATION_ERROR | TYPE_INACTIVE)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": {
+            "description": "Tipe tidak ditemukan",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/v1/entries/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+      ],
+      "get": {
+        "tags": ["Entries"],
+        "summary": "Detail jadwal",
+        "responses": {
+          "200": {
+            "description": "Detail jadwal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "entry": { "$ref": "#/components/schemas/Entry" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Entries"],
+        "summary": "Ubah jadwal",
+        "description": "Field opsional. Ganti `dueDate` -> `anchorDay` dihitung ulang; manual->auto -> `autoFrom` = hari ini. Jadwal yang SUDAH punya riwayat hanya boleh pindah ke tipe dengan arah & status tenor yang sama (409, code: ENTRY_TYPE_LOCKED).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/EntryUpdate" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Jadwal diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "entry": { "$ref": "#/components/schemas/Entry" } } } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Pindah tipe tidak diizinkan (code: ENTRY_TYPE_LOCKED)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Entries"],
+        "summary": "Hapus jadwal",
+        "description": "Riwayat pembayaran ikut terhapus (cascade).",
+        "responses": {
+          "200": {
+            "description": "Jadwal terhapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/history": {
+      "get": {
+        "tags": ["Entries"],
+        "summary": "Riwayat pembayaran global (view \"Selesai\")",
+        "description": "Paritas view Selesai di prototype: semua catatan riwayat + satu entri sintetis (id=null) untuk jadwal selesai tanpa riwayat. Flag `last` menandai catatan terbaru tiap jadwal (kandidat \"Batalkan\").",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 60 } },
+          { "name": "direction", "in": "query", "schema": { "type": "string", "enum": ["all", "in", "out"], "default": "all" } },
+          { "name": "typeId", "in": "query", "schema": { "type": "string" }, "description": "Daftar uuid dipisah koma" },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["new", "old", "amount", "name"], "default": "new" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar riwayat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["items", "total", "limit", "offset"],
+                      "properties": {
+                        "items": { "type": "array", "items": { "$ref": "#/components/schemas/HistoryItem" } },
+                        "total": { "type": "integer" },
+                        "limit": { "type": "integer" },
+                        "offset": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/entries/{id}/pay": {
+      "post": {
+        "tags": ["Actions"],
+        "summary": "Tandai satu periode dibayar/diterima",
+        "description": "Maju satu periode (aturan anchor-day). Mode estimasi -> nominal jadi aktual. `amount` opsional untuk mode Tetap (default: nominal jadwal). Mode Terbuka wajib `amount`. Undo = `DELETE /v1/history/{id}` dengan id dari `historyIds`.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": { "type": "number", "exclusiveMinimum": 0, "description": "Nominal aktual; default nominal jadwal" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pembayaran dicatat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/ActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries/{id}/multi-pay": {
+      "post": {
+        "tags": ["Actions"],
+        "summary": "Bayar sekaligus beberapa periode",
+        "description": "Khusus jadwal ber-tenor. Total dibagi rata per periode, sisa pembulatan masuk ke periode terakhir. Undo = hapus id di `historyIds` satu per satu (dari yang terbaru).",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["periods", "total"],
+                "properties": {
+                  "periods": { "type": "integer", "minimum": 1, "description": "Maksimal sisa tenor" },
+                  "total": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pembayaran tercatat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/ActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries/{id}/skip": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+      ],
+      "post": {
+        "tags": ["Actions"],
+        "summary": "Lewati satu periode",
+        "description": "Periode tidak dihitung dan tidak masuk riwayat. Hanya untuk jadwal berulang tanpa tenor. Undo = `DELETE` di path yang sama.",
+        "responses": {
+          "200": {
+            "description": "Periode dilewati",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/ActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Actions"],
+        "summary": "Kembalikan periode yang dilewati (undo skip)",
+        "description": "Hanya untuk skip terakhir yang jadwalnya belum bergerak lagi. Pada jadwal otomatis, periode dikembalikan ke status tunggu konfirmasi manual.",
+        "responses": {
+          "200": {
+            "description": "Periode dikembalikan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/ActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries/{id}/stop": {
+      "post": {
+        "tags": ["Actions"],
+        "summary": "Hentikan jadwal",
+        "description": "Hanya untuk jadwal berulang tanpa tenor. `stopped` = hari ini; periode sejak tanggal itu tidak ditagih lagi, riwayat tetap tersimpan. `keepOverdue` (default: true bila ada tunggakan) menjaga periode terlambat agar tetap bisa dibayar; selain itu jadwal langsung berstatus selesai. Undo = `POST /v1/entries/{id}/resume`.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keepOverdue": {
+                    "type": "boolean",
+                    "description": "Tunggakan tetap ditagih (\"Tetap tagih\") vs dibatalkan (\"Batalkan tunggakan\")"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Jadwal dihentikan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/ActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries/{id}/resume": {
+      "post": {
+        "tags": ["Actions"],
+        "summary": "Aktifkan kembali jadwal yang dihentikan",
+        "description": "Bila jadwal sudah berstatus selesai, `dueDate` baru WAJIB (>= hari ini) dan akan menjadi jatuh tempo + awal pencatatan otomatis berikutnya.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dueDate": { "type": "string", "format": "date", "description": "Wajib bila jadwal berstatus selesai" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Jadwal aktif lagi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/ActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries/{id}/auto": {
+      "patch": {
+        "tags": ["Actions"],
+        "summary": "Toggle pencatatan otomatis",
+        "description": "`exec=auto` hanya untuk mode Tetap. Saat dinyalakan, `autoFrom` = hari ini (periode yang sudah lewat tetap perlu konfirmasi manual).",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["exec"],
+                "properties": { "exec": { "type": "string", "enum": ["manual", "auto"] } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mode pencatatan berubah",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/ActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries/{id}/history": {
+      "get": {
+        "tags": ["Actions"],
+        "summary": "Riwayat pembayaran satu jadwal",
+        "description": "Terbaru dulu. `last=true` menandai catatan terbaru (kandidat \"Batalkan\").",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar riwayat jadwal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["items", "total"],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "allOf": [
+                              { "$ref": "#/components/schemas/HistoryItem" },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": { "type": "string", "format": "uuid" },
+                                  "forPeriod": { "type": "string", "format": "date" }
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "total": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/history/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+      ],
+      "patch": {
+        "tags": ["Actions"],
+        "summary": "Ubah catatan riwayat",
+        "description": "TIDAK memengaruhi jadwal yang berjalan. `idrAmount` dihitung ulang dengan kurs saat ini.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "amount": { "type": "number", "exclusiveMinimum": 0 },
+                  "date": { "type": "string", "format": "date" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Catatan diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/HistoryActionResult" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Actions"],
+        "summary": "Hapus / batalkan catatan riwayat",
+        "description": "Catatan TERBARU = \"Batalkan\": jadwal mundur ke periode itu, nominal dipulihkan, `autoSkip` dipasang pada jadwal otomatis (`undone=true`). Catatan LAMA = hanya catatannya yang hilang (`undone=false`).",
+        "responses": {
+          "200": {
+            "description": "Catatan dihapus / pembayaran dibatalkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/HistoryActionResult" } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/dashboard": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Data layar Beranda",
+        "description": "Paritas viewDashboard: total \"Perlu disiapkan\" (window 7/14/30 hari), statistik bulan berjalan dari riwayat, daftar yang butuh perhatian, 5 jadwal terdekat, dan catatan otomatis terbaru.",
+        "parameters": [
+          {
+            "name": "window",
+            "in": "query",
+            "schema": { "type": "integer", "enum": [7, 14, 30], "default": 14 },
+            "description": "Rentang hari untuk total yang akan datang"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/DashboardData" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/calendar": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Kejadian kalender",
+        "description": "Paritas calOccurrences: periode yang sudah dibayar (kind=paid, dari riwayat) + proyeksi periode berikutnya dengan aturan anchor-day, dibatasi sisa tenor. Maksimal rentang 366 hari.",
+        "parameters": [
+          { "name": "from", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Peta tanggal -> kejadian",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["occurrences"],
+                      "properties": {
+                        "occurrences": {
+                          "type": "object",
+                          "description": "Key = tanggal YYYY-MM-DD",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/OccurrenceItem" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Pusat notifikasi",
+        "description": "Paritas openNotifs: jadwal yang butuh perhatian (terlambat/hari ini/segera) + catatan otomatis kemarin & hari ini + jumlah push yang belum dibaca (untuk badge).",
+        "responses": {
+          "200": {
+            "description": "Daftar notifikasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["attention", "autoDone", "unreadCount"],
+                      "properties": {
+                        "attention": { "type": "array", "items": { "$ref": "#/components/schemas/Entry" } },
+                        "autoDone": { "type": "array", "items": { "$ref": "#/components/schemas/AutoDoneItem" } },
+                        "unreadCount": { "type": "integer", "description": "Jumlah push yang belum dibaca" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/notifications/read": {
+      "patch": {
+        "tags": ["Dashboard"],
+        "summary": "Tandai semua notifikasi dibaca",
+        "responses": {
+          "200": {
+            "description": "Jumlah notifikasi yang ditandai",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "updated": { "type": "integer" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/data/export": {
+      "get": {
+        "tags": ["Data"],
+        "summary": "Unduh cadangan data",
+        "description": "Format JSON kompatibel file cadangan prototype (types + entries incl. history + settings) — bisa dipulihkan ke prototype dan sebaliknya.",
+        "responses": {
+          "200": {
+            "description": "Cadangan lengkap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/Backup" } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/data/import": {
+      "post": {
+        "tags": ["Data"],
+        "summary": "Pulihkan cadangan data",
+        "description": "`replace` = ganti semua tipe & jadwal (paritas impor prototype); `merge` = tambahkan tanpa menghapus. ID selalu dibuat ulang (menghindari tabrakan antar akun). Entry yang merujuk tipe tak dikenal dihitung `skipped`. Pengaturan (tema, nama panggilan, kurs, pengingat bawaan) ikut dipulihkan bila ada.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ImportRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cadangan dipulihkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["message", "imported", "skipped"],
+                      "properties": {
+                        "message": { "type": "string", "examples": ["Cadangan dipulihkan"] },
+                        "imported": {
+                          "type": "object",
+                          "properties": {
+                            "types": { "type": "integer" },
+                            "entries": { "type": "integer" },
+                            "history": { "type": "integer" }
+                          }
+                        },
+                        "skipped": { "type": "integer", "description": "Entry dengan referensi tipe tak dikenal" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/data/clear": {
+      "post": {
+        "tags": ["Data"],
+        "summary": "Hapus semua jadwal",
+        "description": "Paritas \"Hapus semua jadwal\": seluruh jadwal + riwayat terhapus, tipe tetap ada.",
+        "responses": {
+          "200": {
+            "description": "Jadwal terhapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "message": { "type": "string", "examples": ["Semua jadwal dihapus"] } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access token dari `POST /v1/auth/google` atau `POST /v1/auth/refresh` (berlaku 15 menit)."
+      }
+    },
+    "schemas": {
+      "HealthData": {
+        "type": "object",
+        "required": ["ok", "db", "worker", "env"],
+        "properties": {
+          "ok": { "type": "boolean", "description": "true bila seluruh dependensi sehat" },
+          "db": { "type": "string", "enum": ["up", "down"], "description": "Status koneksi database" },
+          "worker": { "type": "string", "enum": ["enabled", "disabled"], "description": "Status worker bunqueue" },
+          "env": { "type": "string", "enum": ["development", "test", "production"] }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Kode error stabil untuk penanganan di klien",
+                "examples": [
+                  "VALIDATION_ERROR",
+                  "AUTH_TOKEN_INVALID",
+                  "AUTH_REFRESH_INVALID",
+                  "AUTH_GOOGLE_INVALID",
+                  "CONFIRMATION_INVALID",
+                  "DEVICE_NOT_FOUND",
+                  "RATE_LIMITED",
+                  "NOT_FOUND"
+                ]
+              },
+              "message": { "type": "string", "description": "Pesan human-readable (Bahasa Indonesia)" },
+              "details": {
+                "description": "Detail tambahan, mis. daftar field yang gagal validasi",
+                "type": ["array", "object", "null"]
+              }
+            }
+          }
+        }
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "required": ["path", "code", "message"],
+        "properties": {
+          "path": { "type": "string", "description": "Lokasi field, mis. `name`" },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": ["id", "email", "name", "theme", "usdRate", "defaultRem", "tz", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "name": { "type": "string", "description": "Nama dari akun Google" },
+          "pictureUrl": { "type": ["string", "null"], "format": "uri" },
+          "nickname": {
+            "type": ["string", "null"],
+            "maxLength": 30,
+            "description": "Nama panggilan untuk sapaan di Beranda"
+          },
+          "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+          "usdRate": { "type": "number", "description": "Kurs Rupiah per $1 (untuk konversi total)" },
+          "defaultRem": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0, "maximum": 7 },
+            "description": "Pengingat bawaan H-n untuk tipe baru, urut menurun",
+            "examples": [[3, 1, 0]]
+          },
+          "tz": { "type": "string", "description": "Timezone IANA (default Asia/Jakarta)" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UserStats": {
+        "type": "object",
+        "required": ["activeSchedules", "types", "history"],
+        "properties": {
+          "activeSchedules": { "type": "integer", "description": "Jumlah jadwal yang belum selesai" },
+          "types": { "type": "integer", "description": "Jumlah tipe jadwal" },
+          "history": { "type": "integer", "description": "Jumlah catatan riwayat pembayaran" }
+        }
+      },
+      "AuthResult": {
+        "type": "object",
+        "required": ["accessToken", "refreshToken", "expiresIn", "user"],
+        "properties": {
+          "accessToken": { "type": "string", "description": "JWT Bearer, TTL 15 menit" },
+          "refreshToken": {
+            "type": "string",
+            "description": "Refresh token (rotasi — simpan aman, kirim ke /v1/auth/refresh saat access kedaluwarsa)"
+          },
+          "expiresIn": { "type": "integer", "description": "Umur access token dalam detik" },
+          "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "GoogleAuthRequest": {
+        "type": "object",
+        "required": ["idToken"],
+        "properties": {
+          "idToken": {
+            "type": "string",
+            "description": "ID token Google dari google_sign_in native (serverClientId = web client ID)"
+          }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": ["refreshToken"],
+        "properties": { "refreshToken": { "type": "string" } }
+      },
+      "LogoutRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "description": "Opsional — bila dikirim, token tersebut direvoke"
+          }
+        }
+      },
+      "UpdateMeRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "nickname": { "type": ["string", "null"], "maxLength": 30, "description": "Kosongkan (\"\") untuk menghapus" },
+          "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+          "usdRate": { "type": "number", "exclusiveMinimum": 0 },
+          "defaultRem": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "description": "Akan dinormalisasi: clamp H-0..H-7, dedup, urut menurun"
+          },
+          "tz": { "type": "string", "description": "Timezone IANA valid" }
+        }
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "required": ["confirm"],
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "description": "Harus \"HAPUS\" (case-insensitive)",
+            "examples": ["HAPUS"]
+          }
+        }
+      },
+      "RegisterDeviceRequest": {
+        "type": "object",
+        "required": ["fcmToken", "platform"],
+        "properties": {
+          "fcmToken": { "type": "string", "minLength": 10, "maxLength": 4096 },
+          "platform": { "type": "string", "enum": ["android", "ios"] }
+        }
+      },
+      "Type": {
+        "type": "object",
+        "required": ["id", "name", "icon", "color", "direction", "mode", "repeat", "unit", "every", "tenorOn", "tenor", "rem", "exec", "active", "sortOrder", "usageCount"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "maxLength": 40 },
+          "icon": { "type": "string", "description": "Nama ikon lucide, mis. `receipt-text`" },
+          "color": { "type": "string", "enum": ["teal", "amber", "sky", "violet", "rose", "emerald", "orange", "slate"] },
+          "direction": { "type": "string", "enum": ["in", "out"] },
+          "mode": { "type": "string", "enum": ["fixed", "estimate", "open"] },
+          "repeat": { "type": "boolean", "description": "Dipaksa true bila tenorOn" },
+          "unit": { "type": "string", "enum": ["day", "week", "month", "year"] },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "tenorOn": { "type": "boolean" },
+          "tenor": { "type": "integer", "minimum": 2, "maximum": 60 },
+          "rem": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0, "maximum": 7 },
+            "description": "Pengingat H-n, sudah dinormalisasi & dibatasi satu interval. Untuk exec=auto, H-0 otomatis dikunci aktif (kabar \"tercatat otomatis\" di hari-H)"
+          },
+          "exec": { "type": "string", "enum": ["manual", "auto"], "description": "auto hanya untuk mode fixed; mengunci H-0 pada rem" },
+          "active": { "type": "boolean" },
+          "hint": { "type": ["string", "null"], "maxLength": 100 },
+          "sortOrder": { "type": "integer" },
+          "usageCount": { "type": "integer", "description": "Jumlah jadwal yang memakai tipe ini" }
+        }
+      },
+      "TypeInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "icon": { "type": "string", "default": "wallet", "maxLength": 64 },
+          "color": { "type": "string", "enum": ["teal", "amber", "sky", "violet", "rose", "emerald", "orange", "slate"], "default": "teal" },
+          "direction": { "type": "string", "enum": ["in", "out"], "default": "out" },
+          "mode": { "type": "string", "enum": ["fixed", "estimate", "open"], "default": "fixed" },
+          "repeat": { "type": "boolean", "default": true },
+          "unit": { "type": "string", "enum": ["day", "week", "month", "year"], "default": "month" },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60, "default": 1 },
+          "tenorOn": { "type": "boolean", "default": false },
+          "tenor": { "type": "integer", "minimum": 2, "maximum": 60, "default": 12 },
+          "rem": { "type": "array", "items": { "type": "integer" }, "default": [3, 1, 0] },
+          "exec": { "type": "string", "enum": ["manual", "auto"], "default": "manual" },
+          "hint": { "type": ["string", "null"], "maxLength": 100 }
+        }
+      },
+      "TypeUpdate": {
+        "type": "object",
+        "minProperties": 1,
+        "description": "Semua field opsional — hanya field yang dikirim yang berubah (lihat TypeInput)",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "icon": { "type": "string", "maxLength": 64 },
+          "color": { "type": "string", "enum": ["teal", "amber", "sky", "violet", "rose", "emerald", "orange", "slate"] },
+          "direction": { "type": "string", "enum": ["in", "out"] },
+          "mode": { "type": "string", "enum": ["fixed", "estimate", "open"] },
+          "repeat": { "type": "boolean" },
+          "unit": { "type": "string", "enum": ["day", "week", "month", "year"] },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "tenorOn": { "type": "boolean" },
+          "tenor": { "type": "integer", "minimum": 2, "maximum": 60 },
+          "rem": { "type": "array", "items": { "type": "integer" } },
+          "exec": { "type": "string", "enum": ["manual", "auto"] },
+          "hint": { "type": ["string", "null"], "maxLength": 100 }
+        }
+      },
+      "Entry": {
+        "type": "object",
+        "required": ["id", "typeId", "name", "amount", "currency", "mode", "exec", "direction", "dueDate", "repeat", "unit", "every", "anchorDay", "paidCount", "completed", "rem", "autoFrom", "status", "openAmount", "type"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "typeId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "maxLength": 60 },
+          "amount": { "type": "number", "description": "0 untuk mode open" },
+          "currency": { "type": "string", "enum": ["IDR", "USD"] },
+          "mode": { "type": "string", "enum": ["fixed", "estimate", "open"] },
+          "exec": { "type": "string", "enum": ["manual", "auto"] },
+          "direction": { "type": "string", "enum": ["in", "out"], "description": "Selalu mengikuti tipe" },
+          "dueDate": { "type": "string", "format": "date" },
+          "repeat": { "type": "boolean" },
+          "unit": { "type": "string", "enum": ["day", "week", "month", "year"] },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "anchorDay": { "type": "integer", "description": "Tanggal asli jadwal (mis. 31) — aturan anchor-day" },
+          "tenorTotal": { "type": ["integer", "null"], "description": "null = tanpa tenor; mengikuti tipe" },
+          "paidCount": { "type": "integer" },
+          "completed": { "type": "boolean" },
+          "stopped": { "type": ["string", "null"], "format": "date", "description": "Tanggal berhenti (aturan stop)" },
+          "rem": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 7 } },
+          "notes": { "type": ["string", "null"], "maxLength": 200 },
+          "autoFrom": { "type": "string", "format": "date", "description": "Mulai berlakunya pencatatan otomatis" },
+          "autoSkip": { "type": ["string", "null"], "format": "date", "description": "Periode yang menunggu konfirmasi manual" },
+          "status": { "type": "string", "enum": ["overdue", "today", "soon", "upcoming", "done"], "description": "Status turunan" },
+          "openAmount": { "type": "boolean", "description": "true = mode open tanpa nominal (tampil \"Terbuka\")" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "type": { "$ref": "#/components/schemas/TypeSummary" }
+        }
+      },
+      "TypeSummary": {
+        "type": "object",
+        "required": ["id", "name", "icon", "color", "direction"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "icon": { "type": "string" },
+          "color": { "type": "string" },
+          "direction": { "type": "string", "enum": ["in", "out"] }
+        }
+      },
+      "EntryInput": {
+        "type": "object",
+        "required": ["typeId", "name", "dueDate"],
+        "properties": {
+          "typeId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "mode": { "type": "string", "enum": ["fixed", "estimate", "open"], "default": "fixed" },
+          "currency": { "type": "string", "enum": ["IDR", "USD"], "default": "IDR" },
+          "amount": { "type": "number", "minimum": 0, "default": 0, "description": "Wajib > 0 kecuali mode open" },
+          "exec": { "type": "string", "enum": ["manual", "auto"], "default": "manual" },
+          "dueDate": { "type": "string", "format": "date" },
+          "repeat": { "type": "boolean", "default": true },
+          "unit": { "type": "string", "enum": ["day", "week", "month", "year"], "default": "month" },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60, "default": 1 },
+          "tenorTotal": { "type": ["integer", "null"], "minimum": 2, "maximum": 60, "description": "Mengikuti tipe; default dari tipe ber-tenor" },
+          "rem": { "type": "array", "items": { "type": "integer" }, "default": [3, 1, 0], "description": "Untuk exec=auto, H-0 otomatis dikunci aktif" },
+          "notes": { "type": ["string", "null"], "maxLength": 200 }
+        }
+      },
+      "EntryUpdate": {
+        "type": "object",
+        "minProperties": 1,
+        "description": "Semua field opsional — lihat EntryInput. `typeId` hanya bisa diganti ke tipe yang cocok bila jadwal sudah punya riwayat.",
+        "properties": {
+          "typeId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "mode": { "type": "string", "enum": ["fixed", "estimate", "open"] },
+          "currency": { "type": "string", "enum": ["IDR", "USD"] },
+          "amount": { "type": "number", "minimum": 0 },
+          "exec": { "type": "string", "enum": ["manual", "auto"] },
+          "dueDate": { "type": "string", "format": "date" },
+          "repeat": { "type": "boolean" },
+          "unit": { "type": "string", "enum": ["day", "week", "month", "year"] },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "tenorTotal": { "type": ["integer", "null"], "minimum": 2, "maximum": 60 },
+          "rem": { "type": "array", "items": { "type": "integer" } },
+          "notes": { "type": ["string", "null"], "maxLength": 200 }
+        }
+      },
+      "HistoryItem": {
+        "type": "object",
+        "required": ["id", "entryId", "entryName", "typeId", "typeName", "direction", "date", "amount", "currency", "auto", "last"],
+        "properties": {
+          "id": { "type": ["string", "null"], "format": "uuid", "description": "null = entri sintetis (jadwal selesai tanpa riwayat)" },
+          "entryId": { "type": "string", "format": "uuid" },
+          "entryName": { "type": "string" },
+          "typeId": { "type": "string", "format": "uuid" },
+          "typeName": { "type": "string" },
+          "direction": { "type": "string", "enum": ["in", "out"] },
+          "date": { "type": "string", "format": "date", "description": "Tanggal dicatat" },
+          "forPeriod": { "type": ["string", "null"], "format": "date", "description": "Periode yang dibayar" },
+          "amount": { "type": "number" },
+          "currency": { "type": "string", "enum": ["IDR", "USD"] },
+          "idrAmount": { "type": ["number", "null"], "description": "Snapshot konversi IDR saat dicatat" },
+          "auto": { "type": "boolean", "description": "true = tercatat otomatis" },
+          "last": { "type": "boolean", "description": "true = catatan terbaru dari jadwalnya (kandidat \"Batalkan\")" }
+        }
+      },
+      "ActionResult": {
+        "type": "object",
+        "required": ["entry", "historyIds", "message", "done", "undone"],
+        "properties": {
+          "entry": { "$ref": "#/components/schemas/Entry", "description": "Jadwal SETELAH aksi" },
+          "historyIds": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" },
+            "description": "Riwayat yang baru dibuat — untuk undo via DELETE /v1/history/{id}"
+          },
+          "message": {
+            "type": "string",
+            "description": "Pesan siap tampil untuk toast (paritas prototype)",
+            "examples": ["Pembayaran dicatat, berikutnya 12 Apr", "Lunas! Semua periode sudah terbayar", "Periode dilewati"]
+          },
+          "done": { "type": "boolean", "description": "true = tenor baru saja lunas" },
+          "undone": { "type": "boolean", "description": "true = aksi bersifat pembatalan" }
+        }
+      },
+      "HistoryActionResult": {
+        "type": "object",
+        "required": ["entry", "message", "undone"],
+        "properties": {
+          "entry": {
+            "type": ["object", "null"],
+            "description": "Jadwal ter-update (hanya untuk hapus/batalkan; null untuk edit catatan)",
+            "allOf": [{ "$ref": "#/components/schemas/Entry" }]
+          },
+          "message": { "type": "string", "examples": ["Catatan diperbarui", "Pembayaran dibatalkan", "Catatan dihapus"] },
+          "undone": { "type": "boolean", "description": "true = catatan terbaru yang dihapus (pembayaran dibatalkan, jadwal mundur)" }
+        }
+      },
+      "AutoDoneItem": {
+        "type": "object",
+        "required": ["id", "entryId", "entryName", "date", "amount", "currency", "direction"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "description": "id riwayat" },
+          "entryId": { "type": "string", "format": "uuid" },
+          "entryName": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "amount": { "type": "number" },
+          "currency": { "type": "string", "enum": ["IDR", "USD"] },
+          "direction": { "type": "string", "enum": ["in", "out"] }
+        }
+      },
+      "DashboardData": {
+        "type": "object",
+        "required": ["window", "totals", "month", "attentionCount", "attention", "upcoming", "autoDone"],
+        "properties": {
+          "window": { "type": "integer", "enum": [7, 14, 30] },
+          "totals": {
+            "type": "object",
+            "description": "Total N hari ke depan termasuk yang terlambat (USD dikonversi)",
+            "required": ["out", "inn", "nOut", "nIn", "od", "usd"],
+            "properties": {
+              "out": { "type": "number", "description": "Total pengeluaran (IDR)" },
+              "inn": { "type": "number", "description": "Total pemasukan (IDR)" },
+              "nOut": { "type": "integer" },
+              "nIn": { "type": "integer" },
+              "od": { "type": "integer", "description": "Jumlah yang sudah lewat jatuh tempo" },
+              "usd": { "type": "boolean", "description": "Ada nominal USD yang dikonversi" }
+            }
+          },
+          "month": {
+            "type": "object",
+            "description": "Aktual bulan berjalan dari riwayat pembayaran",
+            "required": ["out", "inn"],
+            "properties": { "out": { "type": "number" }, "inn": { "type": "number" } }
+          },
+          "attentionCount": { "type": "integer", "description": "Jumlah jadwal yang butuh perhatian" },
+          "attention": { "type": "array", "items": { "$ref": "#/components/schemas/Entry" } },
+          "upcoming": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "\"Jadwal Terdekat\" — 5 jadwal belum selesai terdekat (termasuk yang terlambat)",
+            "items": { "$ref": "#/components/schemas/Entry" }
+          },
+          "autoDone": { "type": "array", "items": { "$ref": "#/components/schemas/AutoDoneItem" } }
+        }
+      },
+      "OccurrenceItem": {
+        "type": "object",
+        "required": ["entryId", "entryName", "typeId", "typeName", "direction", "kind", "amount", "currency"],
+        "properties": {
+          "entryId": { "type": "string", "format": "uuid" },
+          "entryName": { "type": "string" },
+          "typeId": { "type": "string", "format": "uuid" },
+          "typeName": { "type": "string" },
+          "direction": { "type": "string", "enum": ["in", "out"] },
+          "kind": {
+            "type": "string",
+            "enum": ["paid", "overdue", "today", "soon", "upcoming"],
+            "description": "paid = periode yang sudah dibayar; selain itu status periode"
+          },
+          "amount": { "type": "number", "description": "Nominal riwayat bila paid, selain itu nominal jadwal" },
+          "currency": { "type": "string", "enum": ["IDR", "USD"] },
+          "historyId": { "type": ["string", "null"], "format": "uuid" }
+        }
+      },
+      "Backup": {
+        "type": "object",
+        "required": ["app", "version", "exportedAt", "types", "entries", "settings"],
+        "properties": {
+          "app": { "type": "string", "const": "schemon" },
+          "version": { "type": "integer", "const": 1 },
+          "exportedAt": { "type": "string", "format": "date-time" },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "icon": { "type": "string" },
+                "color": { "type": "string" },
+                "direction": { "type": "string", "enum": ["in", "out"] },
+                "mode": { "type": "string", "enum": ["fixed", "estimate", "open"] },
+                "repeat": { "type": "boolean" },
+                "unit": { "type": "string", "enum": ["day", "week", "month", "year"] },
+                "every": { "type": "integer" },
+                "tenorOn": { "type": "boolean" },
+                "tenor": { "type": "integer" },
+                "remOn": { "type": "boolean" },
+                "rem": { "type": "array", "items": { "type": "integer" } },
+                "exec": { "type": "string", "enum": ["manual", "auto"] },
+                "active": { "type": "boolean" },
+                "hint": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "typeId", "name", "dueDate", "history"],
+              "properties": {
+                "id": { "type": "string" },
+                "typeId": { "type": "string" },
+                "name": { "type": "string" },
+                "amount": { "type": "number" },
+                "direction": { "type": "string", "enum": ["in", "out"] },
+                "mode": { "type": "string", "enum": ["fixed", "estimate", "open"] },
+                "currency": { "type": "string", "enum": ["IDR", "USD"] },
+                "exec": { "type": "string", "enum": ["manual", "auto"] },
+                "dueDate": { "type": "string", "format": "date" },
+                "repeat": { "type": "boolean" },
+                "unit": { "type": "string", "enum": ["day", "week", "month", "year"] },
+                "every": { "type": "integer" },
+                "anchorDay": { "type": "integer" },
+                "tenorTotal": { "type": ["integer", "null"] },
+                "paidCount": { "type": "integer" },
+                "completed": { "type": "boolean" },
+                "stopped": { "type": ["string", "null"], "format": "date" },
+                "remOn": { "type": "boolean" },
+                "rem": { "type": "array", "items": { "type": "integer" } },
+                "notes": { "type": ["string", "null"] },
+                "autoFrom": { "type": "string", "format": "date" },
+                "autoSkip": { "type": ["string", "null"], "format": "date" },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string" },
+                      "name": { "type": "string" },
+                      "date": { "type": "string", "format": "date" },
+                      "amount": { "type": "number" },
+                      "forPeriod": { "type": "string", "format": "date" },
+                      "cur": { "type": "string", "enum": ["IDR", "USD"] },
+                      "idr": { "type": ["number", "null"] },
+                      "auto": { "type": "boolean" },
+                      "prev": {
+                        "type": "object",
+                        "properties": {
+                          "dueDate": { "type": ["string", "null"] },
+                          "paidCount": { "type": ["integer", "null"] }
+                        }
+                      },
+                      "pa": { "type": ["number", "null"] }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+              "defaultRem": { "type": "array", "items": { "type": "integer" } },
+              "name": { "type": ["string", "null"], "description": "Nama panggilan" },
+              "usdRate": { "type": "number" }
+            }
+          }
+        }
+      },
+      "ImportRequest": {
+        "type": "object",
+        "required": ["payload"],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["merge", "replace"],
+            "default": "replace",
+            "description": "replace = ganti semua tipe & jadwal; merge = tambahkan"
+          },
+          "payload": {
+            "description": "Objek Backup — lihat GET /v1/data/export",
+            "allOf": [{ "$ref": "#/components/schemas/Backup" }]
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Data tidak valid (code: VALIDATION_ERROR)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Unauthorized": {
+        "description": "Token tidak ada / tidak valid (code: AUTH_TOKEN_INVALID)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "GoogleInvalid": {
+        "description": "ID token Google tidak valid / email belum terverifikasi (code: AUTH_GOOGLE_INVALID)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "RefreshInvalid": {
+        "description": "Refresh token tidak valid / sudah dipakai / kedaluwarsa (code: AUTH_REFRESH_INVALID)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "ConfirmationInvalid": {
+        "description": "Konfirmasi hapus akun tidak sesuai (code: CONFIRMATION_INVALID)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "RateLimited": {
+        "description": "Terlalu banyak percobaan (code: RATE_LIMITED) — lihat header Retry-After",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "NotFound": {
+        "description": "Data tidak ditemukan",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Conflict": {
+        "description": "Konflik dengan data lain",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }]
+}
