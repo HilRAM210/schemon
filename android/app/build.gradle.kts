@@ -18,10 +18,15 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.schemon.app"
-    compileSdk = flutter.compileSdkVersion
+    // compileSdk 37 dibutuhkan flutter_local_notifications (lebih tinggi dari
+    // bawaan Flutter). targetSdk & minSdk tetap mengikuti Flutter.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Desugaring dibutuhkan flutter_local_notifications untuk memakai
+        // API java.time di Android versi lama.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -61,6 +66,10 @@ android {
                 }
         }
     }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 kotlin {
