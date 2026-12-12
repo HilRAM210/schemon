@@ -44,9 +44,9 @@ class UserService {
   Future<void> registerDevice(RegisterDeviceRequest request) =>
       _api.post('/v1/me/devices', body: request.toJson());
 
-  /// Token FCM mengandung karakter khusus sehingga perlu di-encode di path.
-  Future<void> unregisterDevice(String fcmToken) =>
-      _api.delete('/v1/me/devices/${Uri.encodeComponent(fcmToken)}');
+  /// Token/FID mengandung karakter khusus sehingga perlu di-encode di path.
+  Future<void> unregisterDevice(String token) =>
+      _api.delete('/v1/me/devices/${Uri.encodeComponent(token)}');
 
   Future<Backup> exportData() async {
     final data = await _api.get('/v1/data/export');

@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
+import '../../services/notification_service.dart';
 import '../../utils/constants.dart';
 
 class SplashPage extends StatefulWidget {
@@ -26,6 +27,9 @@ class _SplashPageState extends State<SplashPage> {
   }
 
   Future<void> _boot() async {
+    // FCM harus siap lebih dulu agar pendaftaran device setelah login tidak
+    // terlewat.
+    await Get.find<NotificationService>().init();
     await _auth.checkSession();
     final route = _auth.status.value == AuthStatus.authenticated
         ? AppRoutes.home

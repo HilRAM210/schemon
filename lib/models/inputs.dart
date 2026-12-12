@@ -230,15 +230,23 @@ class UpdateMeRequest {
 /// `POST /v1/me/devices`.
 class RegisterDeviceRequest {
   const RegisterDeviceRequest({
-    required this.fcmToken,
+    required this.token,
+    this.kind = 'fid',
     this.platform = 'android',
   });
 
-  final String fcmToken;
+  /// Identifier push (diperlakukan server sebagai string opaque): FID dari
+  /// callback `onRegistered`, atau registration token legacy.
+  final String token;
+
+  /// `fid` = Firebase Installation ID (default), `token` = registration token
+  /// legacy yang deprecated.
+  final String kind;
   final String platform;
 
   Map<String, dynamic> toJson() => {
-    'fcmToken': fcmToken,
+    'token': token,
+    'kind': kind,
     'platform': platform,
   };
 }

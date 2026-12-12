@@ -303,7 +303,7 @@
       "post": {
         "tags": ["User"],
         "summary": "Daftarkan device untuk push notification",
-        "description": "FCM token yang sama didaftarkan ulang akan diupdate kepemilikannya (idempotent).",
+        "description": "Terima FID (Firebase Installation ID, mode baru) maupun registration token legacy — tag lewat `kind`. Upload SETIAP KALI callback `onRegistered`/`onNewToken` terpicu (jangan di-skip walau identifier sama; upsert idempotent dan memperbarui timestamp aktivitas). Identifier yang sama didaftarkan ulang akan diupdate kepemilikannya.",
         "requestBody": {
           "required": true,
           "content": {
@@ -333,7 +333,7 @@
       "delete": {
         "tags": ["User"],
         "summary": "Hapus device (unregister push)",
-        "description": "Dipakai saat logout / FCM token mati. Hanya bisa menghapus device milik user yang sedang login.",
+        "description": "Dipakai saat logout / unregister (`onUnregistered`). Hanya bisa menghapus device milik user yang sedang login. Parameter `token` = FID atau registration token yang terdaftar.",
         "parameters": [
           {
             "name": "token",
@@ -1459,10 +1459,25 @@
       },
       "RegisterDeviceRequest": {
         "type": "object",
-        "required": ["fcmToken", "platform"],
+        "required": ["platform"],
         "properties": {
-          "fcmToken": { "type": "string", "minLength": 10, "maxLength": 4096 },
-          "platform": { "type": "string", "enum": ["android", "ios"] }
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Identifier push: FID (Firebase Installation ID) dari callback onRegistered, atau registration token legacy dari getToken. Diperlakukan sebagai string opaque."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["fid", "token"],
+            "default": "fid",
+            "description": "fid = Firebase Installation ID (baru, default); token = FCM registration token legacy (deprecated, hanya untuk app versi lama)"
+          },
+          "platform": { "type": "string", "enum": ["android", "ios"] },
+          "fcmToken": {
+            "type": "string",
+            "description": "Alias deprecated dari `token` (kompatibilitas mundur)"
+          }
         }
       },
       "Type": {

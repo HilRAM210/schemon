@@ -72,8 +72,9 @@ tidak memuat logika bisnis.
   kedaluwarsa; token disimpan di secure storage sehingga sesi bertahan setelah
   aplikasi ditutup.
 - **Penyimpanan lokal:** SQLite (sqflite) sebagai cache offline.
-- **Fitur perangkat:** push notification FCM (registrasi device ke API) dan
-  notifikasi pengingat jadwal.
+- **Fitur perangkat:** push notification FCM berbasis FID (registrasi device ke
+  API) dengan render notifikasi dan banner saat foreground; pengingat jadwal
+  dikirim server terbatch 07:00 sesuai zona waktu user.
 - **Tema:** terang / gelap / sistem, mengikuti preferensi pengguna di akun.
 
 ## Konfigurasi

@@ -1,6 +1,8 @@
 /// State autentikasi aplikasi: cek sesi, login Google, logout.
 library;
 
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import '../app/routes/app_routes.dart';
@@ -8,6 +10,7 @@ import '../models/api_error.dart';
 import '../models/user.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../services/token_storage.dart';
 
 enum AuthStatus { checking, authenticated, unauthenticated }
@@ -45,6 +48,7 @@ class AuthController extends GetxController {
     try {
       user.value = await _authService.fetchMe();
       status.value = AuthStatus.authenticated;
+      unawaited(Get.find<NotificationService>().registerCurrentDevice());
     } on ApiException catch (e) {
       if (e.isNetworkError && cached != null) {
         status.value = AuthStatus.authenticated;
@@ -60,6 +64,7 @@ class AuthController extends GetxController {
     try {
       user.value = await _authService.signInWithGoogle();
       status.value = AuthStatus.authenticated;
+      unawaited(Get.find<NotificationService>().registerCurrentDevice());
       return true;
     } on ApiException catch (e) {
       errorMessage = e.message;
@@ -70,6 +75,8 @@ class AuthController extends GetxController {
   }
 
   Future<void> signOut() async {
+    // Cabut pendaftaran device sebelum token dicabut server.
+    await Get.find<NotificationService>().unregisterCurrentDevice();
     await _authService.logout();
     user.value = null;
     status.value = AuthStatus.unauthenticated;
