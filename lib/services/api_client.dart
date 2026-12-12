@@ -31,7 +31,7 @@ class ApiClient {
 
   final Dio dio;
 
-  /// Dipanggil saat refresh token gagal — dipakai controller untuk paksa logout.
+  /// Dipanggil saat refresh token gagal, dipakai controller untuk paksa logout.
   void Function()? onSessionExpired;
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
