@@ -38,7 +38,7 @@ class HistoryItem {
   final double? idrAmount;
   final bool auto;
 
-  /// `true` untuk catatan terbaru jadwalnya — kandidat aksi "Batalkan".
+  /// `true` untuk catatan terbaru jadwalnya, kandidat aksi "Batalkan".
   final bool last;
 
   factory HistoryItem.fromJson(Map<String, dynamic> json) {

@@ -17,7 +17,7 @@ class DashboardTotals {
 
   final double out;
 
-  /// Total pemasukan — sengaja bernama `inn` mengikuti wire API karena `in`
+  /// Total pemasukan. Sengaja bernama `inn` mengikuti wire API karena `in`
   /// adalah kata simpanan Dart.
   final double inn;
   final int nOut;
