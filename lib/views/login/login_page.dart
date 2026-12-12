@@ -105,12 +105,6 @@ class LoginPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
-                'Data tersimpan di perangkat ini.',
-                style: textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
               const SizedBox(height: 24),
             ],
           ),

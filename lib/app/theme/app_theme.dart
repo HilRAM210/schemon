@@ -98,6 +98,34 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dividerTheme: DividerThemeData(color: palette.line, thickness: 1),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: palette.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: palette.line.withValues(alpha: 0.55),
+        labelStyle: baseText.labelSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: palette.ink,
+        ),
+        side: BorderSide(color: palette.line),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: palette.primary,
+        foregroundColor: isDark ? palette.base : Colors.white,
+        shape: const CircleBorder(),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: palette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../models/enums.dart';
 import '../../utils/constants.dart';
+import '../widgets/app_avatar.dart';
 import '../widgets/state_view.dart';
 
 class HomePage extends StatelessWidget {
@@ -73,7 +74,11 @@ class HomePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              _ProfileCard(name: user?.name, email: user?.email),
+              _ProfileCard(
+                name: user?.name,
+                email: user?.email,
+                imageUrl: user?.pictureUrl,
+              ),
               if (stats != null) ...[
                 const SizedBox(height: 12),
                 _StatsCard(
@@ -86,7 +91,7 @@ class HomePage extends StatelessWidget {
               _ThemeCard(controller: home),
               const SizedBox(height: 20),
               Text(
-                '$kAppName v$kAppVersion — Pengingat keuangan yang tenang dan teratur.',
+                '$kAppName v$kAppVersion. Pengingat keuangan yang tenang dan teratur.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -137,31 +142,20 @@ class _Header extends StatelessWidget {
 }
 
 class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({this.name, this.email});
+  const _ProfileCard({this.name, this.email, this.imageUrl});
 
   final String? name;
   final String? email;
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
-    final initials = (name ?? '?').trim().isNotEmpty
-        ? (name ?? '?').trim()[0].toUpperCase()
-        : '?';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: Text(
-                initials,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
+            AppAvatar(imageUrl: imageUrl, name: name),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
