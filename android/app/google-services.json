@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "928908938732",
+    "project_id": "schemon-18e3b",
+    "storage_bucket": "schemon-18e3b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:928908938732:android:9c60de1874518c5dca44c9",
+        "android_client_info": {
+          "package_name": "com.schemon.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBfQ6frtUPdgCRXiDriQHBaw4__twVUC4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

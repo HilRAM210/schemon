@@ -4,6 +4,15 @@
         android:label="Schemon"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Mengaktifkan registrasi FCM berbasis FID (register/onRegistered).
+             Tanpa flag ini, API FID menolak dijalankan. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+        <!-- Notifikasi dari server tampil di channel "Pengingat". -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="schemon_reminders" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

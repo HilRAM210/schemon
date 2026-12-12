@@ -7,6 +7,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Plugin google-services hanya diterapkan bila google-services.json sudah ada,
+// supaya build tetap jalan sebelum konfigurasi Firebase dipasang.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Release signing config lives in android/key.properties (gitignored).
 // Copy android/key.properties.example and fill in the values if it is missing.
 val keystoreProperties = Properties()
