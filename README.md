@@ -30,6 +30,23 @@ flutter build apk --debug     # pengembangan
 flutter build apk --release  # rilis (membutuhkan android/key.properties)
 ```
 
+## Dependensi utama
+
+| Package | Kegunaan |
+|---|---|
+| `get` | State management, binding, dan route |
+| `dio` | Klien HTTP + interceptor refresh token |
+| `google_sign_in` | Login Google (ID token) |
+| `flutter_secure_storage` | Penyimpanan token aman |
+| `sqflite` | Cache offline SQLite |
+| `intl`, `google_fonts` | Format angka/tanggal, font Plus Jakarta Sans |
+| `cached_network_image` | Avatar dari URL |
+| `file_picker`, `share_plus` | Cadangkan dan pulihkan data |
+| `flutter_local_notifications` | Notifikasi di foreground dan banner |
+
+Catatan: `google_fonts` dipin ke versi `8.x` karena versi 9 memakai
+`TextTheme` dari package terpisah yang tidak kompatibel dengan Flutter standar.
+
 ## Struktur kode
 
 | Folder | Isi |
@@ -41,7 +58,7 @@ flutter build apk --release  # rilis (membutuhkan android/key.properties)
 | `lib/views/` | Layar dan widget tampilan |
 | `lib/utils/` | Konstanta, format, helper tanggal & JSON |
 
-Pemisahan mengikuti pola model / controller / view / service — widget tampilan
+Pemisahan mengikuti pola model / controller / view / service. Widget tampilan
 tidak memuat logika bisnis.
 
 ## Arsitektur singkat
@@ -69,6 +86,6 @@ tidak memuat logika bisnis.
 | Signing rilis | `android/key.properties` (tidak disimpan di git) |
 
 Catatan: `kGoogleServerClientId` harus web client OAuth dari proyek Google Cloud
-`apps` (schemon-517412) — jangan diganti dengan client ID dari
-`google-services.json` karena proyek FCM berbeda dengan proyek OAuth, dan
-server memvalidasi audience ID token.
+`schemon-517412`. Jangan diganti dengan client ID dari `google-services.json`,
+karena proyek FCM berbeda dengan proyek OAuth, dan server memvalidasi audience
+ID token.

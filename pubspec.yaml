@@ -1,5 +1,5 @@
 name: schemon
-description: "Schemon — pengingat keuangan berbasis jadwal berulang (Flutter/Android)."
+description: "Schemon: pengingat keuangan berbasis jadwal berulang (Flutter/Android)."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -43,6 +43,10 @@ dependencies:
   intl: ^0.20.3
   google_fonts: ^8.2.1
   path: ^1.9.1
+  flutter_local_notifications: ^23.0.4
+  file_picker: ^13.6.1
+  share_plus: ^13.3.1
+  cached_network_image: ^4.1.1
 
 dev_dependencies:
   flutter_test:
