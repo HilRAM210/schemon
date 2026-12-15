@@ -5,7 +5,12 @@ import 'package:get/get.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
-import '../../views/home/home_page.dart';
+import '../../controllers/entries_controller.dart';
+import '../../controllers/types_controller.dart';
+import '../../services/entries_service.dart';
+import '../../services/types_service.dart';
+
+import '../../views/shell/main_shell.dart';
 import '../../views/login/login_page.dart';
 import '../../views/splash/splash_page.dart';
 import 'app_routes.dart';
@@ -24,9 +29,17 @@ class AppPages {
     ),
     GetPage(
       name: AppRoutes.home,
-      page: () => const HomePage(),
+      page: () => const MainShell(),
       binding: BindingsBuilder(() {
-        Get.lazyPut<HomeController>(() => HomeController(Get.find()));
+        if (!Get.isRegistered<EntriesService>()) {
+          Get.put<EntriesService>(EntriesService(Get.find()), permanent: true);
+        }
+        if (!Get.isRegistered<TypesService>()) {
+          Get.put<TypesService>(TypesService(Get.find()), permanent: true);
+        }
+        Get.put<EntriesController>(EntriesController(Get.find(), Get.find()));
+        Get.put<TypesController>(TypesController(Get.find()));
+        Get.put<HomeController>(HomeController(Get.find()));
       }),
     ),
   ];

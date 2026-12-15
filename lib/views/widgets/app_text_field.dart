@@ -5,6 +5,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppTextField extends StatefulWidget {
   const AppTextField({
@@ -22,6 +23,7 @@ class AppTextField extends StatefulWidget {
     this.onTap,
     this.onChanged,
     this.textInputAction,
+    this.inputFormatters,
     this.shakeKey,
   });
 
@@ -40,6 +42,7 @@ class AppTextField extends StatefulWidget {
   final VoidCallback? onTap;
   final ValueChanged<String>? onChanged;
   final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
 
   /// Ubah nilainya untuk memicu animasi shake (mis. saat submit ditolak).
   final int? shakeKey;
@@ -100,7 +103,8 @@ class _AppTextFieldState extends State<AppTextField>
         AnimatedBuilder(
           animation: _shakeController,
           builder: (context, child) {
-            final dx = math.sin(_shakeController.value * math.pi * 6) *
+            final dx =
+                math.sin(_shakeController.value * math.pi * 6) *
                 (1 - _shakeController.value) *
                 8;
             return Transform.translate(offset: Offset(dx, 0), child: child);
@@ -108,6 +112,7 @@ class _AppTextFieldState extends State<AppTextField>
           child: TextField(
             controller: widget.controller,
             keyboardType: widget.keyboardType,
+            inputFormatters: widget.inputFormatters,
             maxLines: widget.maxLines,
             maxLength: widget.maxLength,
             readOnly: widget.readOnly,
