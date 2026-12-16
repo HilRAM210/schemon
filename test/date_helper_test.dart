@@ -35,6 +35,10 @@ void main() {
     test('harian tidak bisa pengingat', () {
       expect(remMax(ScheduleUnit.day, 1), 0);
     });
+
+    test('jadwal sekali jalan leluasa sampai H-7', () {
+      expect(remMax(ScheduleUnit.day, 1, repeat: false), 7);
+    });
   });
 
   group('clampRem', () {
@@ -50,7 +54,7 @@ void main() {
       expect(dueGroupLabel(DateTime(2026, 12, 10), now: now), 'Terlambat');
       expect(dueGroupLabel(DateTime(2026, 12, 12), now: now), 'Hari Ini');
       expect(dueGroupLabel(DateTime(2026, 12, 13), now: now), 'Besok');
-      expect(dueGroupLabel(DateTime(2026, 12, 20), now: now), '20 Des 2026');
+      expect(dueGroupLabel(DateTime(2026, 12, 20), now: now), '20 Desember');
     });
 
     test('historyGroupLabel', () {
@@ -63,6 +67,51 @@ void main() {
       expect(greeting(now: DateTime(2026, 12, 12, 12)), 'Selamat siang');
       expect(greeting(now: DateTime(2026, 12, 12, 16)), 'Selamat sore');
       expect(greeting(now: DateTime(2026, 12, 12, 20)), 'Selamat malam');
+    });
+  });
+
+  group('relativeDueLabel', () {
+    final now = DateTime(2026, 12, 12);
+
+    test('label relatif jatuh tempo', () {
+      expect(
+        relativeDueLabel(DateTime(2026, 12, 9), now: now),
+        'Terlambat 3 hari',
+      );
+      expect(relativeDueLabel(DateTime(2026, 12, 12), now: now), 'Hari ini');
+      expect(relativeDueLabel(DateTime(2026, 12, 13), now: now), 'Besok');
+      expect(
+        relativeDueLabel(DateTime(2026, 12, 24), now: now),
+        '12 hari lagi',
+      );
+      expect(
+        relativeDueLabel(DateTime(2027, 3, 1), now: now),
+        'Sekitar 3 bulan lagi',
+      );
+    });
+  });
+
+  group('format tanggal tampilan', () {
+    test('formatDayDate dan formatGroupDate', () {
+      final date = DateTime(2026, 12, 12);
+      expect(formatDayDate(date), 'Sab, 12 Des');
+      expect(formatGroupDate(date, now: date), '12 Desember');
+      expect(
+        formatGroupDate(DateTime(2025, 12, 12), now: date),
+        '12 Desember 2025',
+      );
+    });
+
+    test('repeatLabel', () {
+      expect(repeatLabel(ScheduleUnit.month, 1), 'setiap bulan');
+      expect(repeatLabel(ScheduleUnit.week, 3), 'setiap 3 minggu');
+    });
+
+    test('everyLabel dan remLabel ala prototipe', () {
+      expect(everyLabel(ScheduleUnit.month, 1), 'Tiap bulan');
+      expect(everyLabel(ScheduleUnit.day, 3), 'Tiap 3 hari');
+      expect(remLabel([3, 1, 0]), 'H-3, H-1, H-0');
+      expect(remLabel([]), 'Tanpa pengingat');
     });
   });
 

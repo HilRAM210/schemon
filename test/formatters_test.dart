@@ -7,7 +7,8 @@ void main() {
     expect(result, 'Rp 1.250.000');
   });
 
-  test('formatAmount memformat USD dengan desimal', () {
-    expect(formatAmount(20, 'USD'), r'$20.00');
+  test('formatAmount memformat USD dengan desimal gaya id-ID', () {
+    expect(formatAmount(20, 'USD'), r'$20,00');
+    expect(formatAmount(1250, 'USD'), r'$1.250,00');
   });
 }
