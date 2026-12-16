@@ -1,23 +1,33 @@
+/// Tab Jadwal sesuai prototipe: pencarian, filter cepat, daftar bergrup
+/// tanggal, dan pagination "Muat lebih banyak".
+library;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../controllers/entries_controller.dart';
-import '../../models/api_error.dart';
 import '../../models/entry.dart';
 import '../../models/enums.dart';
-import '../../models/history_item.dart';
-
 import '../../utils/date_helper.dart';
-
-import '../widgets/amount_text.dart';
-import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
-import '../widgets/app_toast.dart';
+import '../widgets/app_segmented.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/empty_illustration.dart';
+import '../widgets/entry_card.dart';
+import '../widgets/pressable.dart';
 import '../widgets/state_view.dart';
-import '../widgets/status_chip.dart';
-import '../widgets/type_icon.dart';
+import 'entry_detail_sheet.dart';
+import 'entry_filter_sheet.dart';
 import 'entry_form_sheet.dart';
+
+/// Filter cepat di atas daftar, salinan `QUICK_FILTERS` prototipe.
+const List<({String id, String label, String status})> _quickFilters = [
+  (id: 'all', label: 'Aktif', status: 'all'),
+  (id: 'overdue', label: 'Terlambat', status: 'overdue'),
+  (id: 'done', label: 'Selesai', status: 'done'),
+  (id: 'stopped', label: 'Dihentikan', status: 'stopped'),
+];
 
 class EntriesPage extends StatefulWidget {
   const EntriesPage({super.key});
@@ -28,75 +38,185 @@ class EntriesPage extends StatefulWidget {
 
 class _EntriesPageState extends State<EntriesPage> {
   final EntriesController controller = Get.find<EntriesController>();
+  final ScrollController _scroll = ScrollController();
   late final TextEditingController _searchField = TextEditingController(
-    text: controller.search.value,
+    text: controller.search,
   );
+  bool _showTop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_updateTopButton);
+  }
+
+  void _updateTopButton() {
+    final show = _scroll.hasClients && _scroll.offset > 240;
+    if (show != _showTop) setState(() => _showTop = show);
+  }
 
   @override
   void dispose() {
+    _scroll.removeListener(_updateTopButton);
+    _scroll.dispose();
     _searchField.dispose();
     super.dispose();
   }
 
+  void _applyQuickFilter(String status) {
+    _searchField.clear();
+    controller.status.value = status;
+    controller.direction.value = 'all';
+    controller.selectedTypeIds.clear();
+    controller.setSearch('');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return SafeArea(
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Jadwal',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                Text(
+                  'Semua jadwalmu di satu tempat.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 12.5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Jadwal',
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  child: AppTextField(
+                    controller: _searchField,
+                    maxLength: 60,
+                    hintText: 'Cari jadwal',
+                    prefixIcon: const Icon(Icons.search, size: 17),
+                    suffixIcon: Obx(
+                      () => controller.hasQuery.value
+                          ? SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: IconButton(
+                                padding: EdgeInsets.zero,
+                                iconSize: 16,
+                                tooltip: 'Hapus pencarian',
+                                onPressed: () {
+                                  _searchField.clear();
+                                  controller.setSearch('');
+                                },
+                                icon: const Icon(Icons.close),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    onChanged: controller.setSearch,
                   ),
                 ),
+                const SizedBox(width: 10),
                 Obx(() {
-                  final active =
-                      controller.status.value != 'all' ||
-                      controller.direction.value != 'all' ||
-                      controller.sort.value != 'due' ||
-                      controller.selectedTypeIds.isNotEmpty;
-                  return IconButton.filledTonal(
-                    tooltip: 'Filter dan urutkan',
-                    onPressed: () => _openFilters(context, controller),
-                    icon: Badge(
-                      isLabelVisible: active,
-                      child: const Icon(Icons.tune),
-                    ),
+                  final filterCount =
+                      (controller.selectedTypeIds.isNotEmpty ? 1 : 0) +
+                      (controller.status.value != 'all' ? 1 : 0) +
+                      (controller.direction.value != 'all' ? 1 : 0) +
+                      (controller.sort.value != 'due' ? 1 : 0);
+                  return _FilterButton(
+                    active: filterCount > 0,
+                    count: filterCount,
+                    onTap: () => _openFilters(context, controller),
                   );
                 }),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
-              controller: _searchField,
-              maxLength: 60,
-              onChanged: controller.setSearch,
-              decoration: InputDecoration(
-                hintText: 'Cari jadwal, tipe, atau catatan',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: Obx(
-                  () => controller.search.value.isEmpty
-                      ? const SizedBox.shrink()
-                      : IconButton(
-                          tooltip: 'Hapus pencarian',
-                          onPressed: () {
-                            _searchField.clear();
-                            controller.setSearch('');
-                          },
-                          icon: const Icon(Icons.close),
-                        ),
-                ),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Obx(
+              () => AppSegmented<String>(
+                compact: true,
+                options: [
+                  for (final option in _quickFilters)
+                    AppSegmentedOption(value: option.id, label: option.label),
+                ],
+                selected: _activeQuickFilter(controller),
+                onChanged: (id) {
+                  final option = _quickFilters.firstWhere((o) => o.id == id);
+                  _applyQuickFilter(option.status);
+                },
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
+            child: Obx(() {
+              final sortLabel = sortFilterOptions
+                  .firstWhere((o) => o.id == controller.sort.value)
+                  .label;
+              return Row(
+                children: [
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '${controller.total.value} jadwal, urut ',
+                          ),
+                          TextSpan(
+                            text: sortLabel,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (controller.isFiltered)
+                    GestureDetector(
+                      onTap: () {
+                        _searchField.clear();
+                        controller.status.value = 'all';
+                        controller.direction.value = 'all';
+                        controller.sort.value = 'due';
+                        controller.selectedTypeIds.clear();
+                        controller.setSearch('');
+                      },
+                      child: Text(
+                        'Hapus filter',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }),
+          ),
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value && controller.entries.isEmpty) {
@@ -110,94 +230,117 @@ class _EntriesPageState extends State<EntriesPage> {
                 );
               }
               if (controller.entries.isEmpty) {
-                final filtered =
-                    controller.search.value.isNotEmpty ||
-                    controller.status.value != 'all' ||
-                    controller.direction.value != 'all' ||
-                    controller.selectedTypeIds.isNotEmpty;
                 return RefreshIndicator(
                   onRefresh: controller.load,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      const SizedBox(height: 90),
-                      StateView.empty(
-                        filtered
-                            ? 'Tidak ada jadwal yang cocok. Coba ubah kata pencarian atau filter.'
-                            : 'Belum ada jadwal. Mulai dari satu jadwal untuk mengatur tagihan, langganan, cicilan, atau pemasukan.',
-                        icon: filtered
-                            ? Icons.search_off_outlined
-                            : Icons.event_note_outlined,
+                      const SizedBox(height: 40),
+                      _EmptySchedule(
+                        filtered: controller.isFiltered,
+                        onClear: () {
+                          _searchField.clear();
+                          controller.status.value = 'all';
+                          controller.direction.value = 'all';
+                          controller.sort.value = 'due';
+                          controller.selectedTypeIds.clear();
+                          controller.setSearch('');
+                        },
+                        onAdd: () =>
+                            showEntryFormSheet(context, controller: controller),
                       ),
+                      if (_showDoneHint(controller))
+                        _DoneHint(controller: controller),
                     ],
                   ),
                 );
               }
-              final groups = _groupEntries(controller.entries);
-              return RefreshIndicator(
-                onRefresh: controller.load,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                  children: [
-                    if (controller.errorMessage.value != null)
-                      _InlineError(message: controller.errorMessage.value!),
-                    for (final group in groups.entries) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(top: 14, bottom: 8),
-                        child: Text(
-                          group.key,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      for (final entry in group.value)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _EntryCard(
-                            entry: entry,
-                            onTap: () =>
-                                _showEntryDetail(context, controller, entry),
-                          ),
-                        ),
-                    ],
-                    if (controller.hasMore)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Center(
-                          child: TextButton.icon(
-                            onPressed: controller.isLoadingMore.value
-                                ? null
-                                : () => controller.load(reset: false),
-                            icon: controller.isLoadingMore.value
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.expand_more),
-                            label: Text(
-                              controller.isLoadingMore.value
-                                  ? 'Memuat...'
-                                  : 'Muat lebih banyak',
+
+              final rows = _buildRows(controller.entries);
+              final hasError = controller.errorMessage.value != null;
+              final flashId = controller.flashEntryId.value;
+              return Stack(
+                children: [
+                  RefreshIndicator(
+                    onRefresh: controller.load,
+                    child: ListView.builder(
+                      controller: _scroll,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      itemCount:
+                          rows.length +
+                          (hasError ? 1 : 0) +
+                          2, // footer pagination + hint selesai
+                      itemBuilder: (context, index) {
+                        if (hasError && index == 0) {
+                          return _InlineError(
+                            message: controller.errorMessage.value!,
+                          );
+                        }
+                        final rowIndex = index - (hasError ? 1 : 0);
+                        if (rowIndex == rows.length) {
+                          return _Pager(controller: controller);
+                        }
+                        if (rowIndex == rows.length + 1) {
+                          return _showDoneHint(controller)
+                              ? _DoneHint(controller: controller)
+                              : const SizedBox.shrink();
+                        }
+                        return _buildRow(
+                          context,
+                          rows[rowIndex],
+                          rowIndex,
+                          flashId,
+                        );
+                      },
+                    ),
+                  ),
+                  Positioned(
+                    right: 16,
+                    bottom: 16,
+                    child: AnimatedScale(
+                      duration: const Duration(milliseconds: 200),
+                      scale: _showTop ? 1 : 0.6,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: _showTop ? 1 : 0,
+                        child: IgnorePointer(
+                          ignoring: !_showTop,
+                          child: Pressable(
+                            onTap: () => _scroll.animateTo(
+                              0,
+                              duration: const Duration(milliseconds: 350),
+                              curve: Curves.easeOut,
+                            ),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: theme.colorScheme.outlineVariant,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x0A0F172A),
+                                    blurRadius: 16,
+                                    offset: Offset(0, 5),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                Icons.arrow_upward,
+                                size: 18,
+                                color: theme.colorScheme.primary,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        '${controller.entries.length} dari ${controller.total} jadwal',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               );
             }),
           ),
@@ -206,7 +349,28 @@ class _EntriesPageState extends State<EntriesPage> {
     );
   }
 
-  Map<String, List<Entry>> _groupEntries(List<Entry> entries) {
+  bool _showDoneHint(EntriesController controller) =>
+      controller.hasQuery.value &&
+      controller.status.value == 'all' &&
+      controller.doneMatchCount.value > 0;
+
+  /// Chip cepat aktif bila status, arah, dan pilihan tipe persis sama.
+  String _activeQuickFilter(EntriesController controller) {
+    if (controller.selectedTypeIds.isNotEmpty) return '';
+    for (final option in _quickFilters) {
+      if (controller.status.value == option.status &&
+          controller.direction.value == 'all') {
+        return option.id;
+      }
+    }
+    return '';
+  }
+
+  List<_ListRow> _buildRows(List<Entry> entries) {
+    final grouped = controller.sort.value == 'due';
+    if (!grouped) {
+      return [for (final entry in entries) _ListRow.entry(entry)];
+    }
     final groups = <String, List<Entry>>{};
     for (final entry in entries) {
       final label = entry.status == EntryStatus.done
@@ -214,48 +378,80 @@ class _EntriesPageState extends State<EntriesPage> {
           : dueGroupLabel(entry.dueDate);
       groups.putIfAbsent(label, () => []).add(entry);
     }
-    return groups;
+    return [
+      for (final group in groups.entries) ...[
+        _ListRow.header(group.key, group.value.length),
+        for (final entry in group.value)
+          _ListRow.entry(entry, groupLabel: group.key),
+      ],
+    ];
+  }
+
+  Widget _buildRow(
+    BuildContext context,
+    _ListRow row,
+    int index,
+    String? flashId,
+  ) {
+    final theme = Theme.of(context);
+    return row.map(
+      header: (label, count, isOverdue) => Padding(
+        key: ValueKey('group-$label'),
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Row(
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: isOverdue
+                    ? AppColors.light.danger
+                    : theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$count',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                height: 1,
+                color: theme.colorScheme.outlineVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+      entry: (entry, groupLabel) {
+        final grouped = controller.sort.value == 'due';
+        return Padding(
+          key: ValueKey(entry.id),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: EntryCard(
+            entry: entry,
+            index: index,
+            hideChip: grouped,
+            hideDate: grouped && groupLabel != 'Terlambat',
+            flash: flashId == entry.id,
+            onTap: () => _showEntryDetail(context, controller, entry),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _openFilters(
     BuildContext context,
     EntriesController controller,
   ) async {
-    final key = GlobalKey<_EntryFilterFormState>();
-    final result = await showAppBottomSheet<_EntryFilterValue>(
-      context: context,
-      title: 'Filter dan urutkan',
-      builder: (_) => _EntryFilterForm(key: key, controller: controller),
-      footer: Builder(
-        builder: (sheetContext) => Row(
-          children: [
-            Expanded(
-              child: AppButton(
-                label: 'Atur ulang',
-                variant: AppButtonVariant.ghost,
-                onPressed: () => Navigator.pop(
-                  sheetContext,
-                  const _EntryFilterValue(
-                    status: 'all',
-                    direction: 'all',
-                    sort: 'due',
-                    typeIds: [],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AppButton(
-                label: 'Terapkan',
-                onPressed: () =>
-                    Navigator.pop(sheetContext, key.currentState?.value),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final result = await showEntryFilterSheet(context, controller: controller);
     if (result == null) return;
     controller.status.value = result.status;
     controller.direction.value = result.direction;
@@ -268,159 +464,248 @@ class _EntriesPageState extends State<EntriesPage> {
     BuildContext context,
     EntriesController controller,
     Entry entry,
-  ) async {
-    final action = await showAppBottomSheet<_EntryDetailAction>(
-      context: context,
-      title: entry.name,
-      subtitle: entry.type.name,
-      builder: (sheetContext) =>
-          _EntryDetails(entry: entry, controller: controller),
-      footer: Builder(
-        builder: (sheetContext) => Row(
-          children: [
-            Expanded(
-              child: AppButton(
-                label: 'Hapus',
-                icon: Icons.delete_outline,
-                variant: AppButtonVariant.danger,
-                onPressed: () =>
-                    Navigator.pop(sheetContext, _EntryDetailAction.delete),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AppButton(
-                label: 'Ubah jadwal',
-                icon: Icons.edit_outlined,
-                onPressed: () =>
-                    Navigator.pop(sheetContext, _EntryDetailAction.edit),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!context.mounted || action == null) return;
-    if (action == _EntryDetailAction.edit) {
-      await showEntryFormSheet(context, controller: controller, entry: entry);
-      return;
-    }
-    final confirmed = await showAppBottomSheet<bool>(
-      context: context,
-      title: 'Hapus jadwal?',
-      subtitle: '“${entry.name}” akan dihapus dari akun.',
-      builder: (_) => const Text('Tindakan ini tidak dapat diurungkan.'),
-      footer: Builder(
-        builder: (sheetContext) => Row(
-          children: [
-            Expanded(
-              child: AppButton(
-                label: 'Batal',
-                variant: AppButtonVariant.ghost,
-                onPressed: () => Navigator.pop(sheetContext, false),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AppButton(
-                label: 'Hapus',
-                variant: AppButtonVariant.dangerSolid,
-                onPressed: () => Navigator.pop(sheetContext, true),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    try {
-      await controller.deleteEntry(entry.id);
-      if (context.mounted) showAppToast(context, 'Jadwal dihapus.');
-    } on ApiException catch (error) {
-      if (context.mounted) showAppToast(context, error.message, long: true);
-    }
-  }
+  ) => showEntryDetailSheet(context, controller: controller, entry: entry);
 }
 
-class _EntryCard extends StatelessWidget {
-  const _EntryCard({required this.entry, required this.onTap});
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({
+    required this.active,
+    required this.count,
+    required this.onTap,
+  });
 
-  final Entry entry;
+  final bool active;
+  final int count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isOpen = entry.mode == EntryMode.open;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              TypeIcon.fromSummary(entry.type, size: 44),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            entry.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        if (entry.exec == Exec.auto)
-                          const StatusChip(kind: StatusChipKind.auto),
-                      ],
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          color: active ? palette.primarySoft : palette.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: active
+                ? palette.primary.withValues(alpha: 0.5)
+                : palette.line,
+          ),
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Center(
+              child: Icon(
+                Icons.tune,
+                size: 19,
+                color: active ? palette.primary : palette.sub,
+              ),
+            ),
+            if (active)
+              Positioned(
+                top: -6,
+                right: -6,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 17),
+                  height: 17,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: palette.primary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$count',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: theme.brightness == Brightness.dark
+                          ? palette.ink
+                          : Colors.white,
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${entry.type.name} / ${formatShortDate(entry.dueDate)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (entry.stopped != null)
-                          const StatusChip(kind: StatusChipKind.stopped)
-                        else
-                          StatusChip.fromStatus(entry.status),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              isOpen
-                  ? Text(
-                      'Terbuka',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    )
-                  : AmountText(
-                      amount: entry.amount,
-                      currency: entry.currency,
-                      direction: entry.direction,
-                      signed: false,
-                      style: theme.textTheme.bodySmall,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Pager extends StatelessWidget {
+  const _Pager({required this.controller});
+
+  final EntriesController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final metaStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 11.5,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    if (controller.total.value <= EntriesController.pageSize) {
+      return const SizedBox.shrink();
+    }
+    if (!controller.hasMore.value) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Text.rich(
+          TextSpan(
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            children: [
+              const TextSpan(text: 'Semua '),
+              TextSpan(
+                text: '${controller.total.value}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const TextSpan(text: ' jadwal sudah tampil.'),
+            ],
+          ),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        children: [
+          AppButton(
+            label: controller.isLoadingMore.value
+                ? 'Memuat…'
+                : 'Muat lebih banyak',
+            icon: controller.isLoadingMore.value
+                ? Icons.refresh
+                : Icons.keyboard_arrow_down,
+            variant: AppButtonVariant.ghost,
+            expanded: true,
+            loading: controller.isLoadingMore.value,
+            onPressed: () => controller.load(reset: false),
+          ),
+          const SizedBox(height: 8),
+          Text.rich(
+            TextSpan(
+              style: metaStyle,
+              children: [
+                const TextSpan(text: 'Menampilkan '),
+                TextSpan(
+                  text: '${controller.entries.length}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const TextSpan(text: ' dari '),
+                TextSpan(
+                  text: '${controller.total.value}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DoneHint extends StatelessWidget {
+  const _DoneHint({required this.controller});
+
+  final EntriesController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          onPressed: () {
+            controller.status.value = 'done';
+            controller.load();
+          },
+          child: Text(
+            'Lihat ${controller.doneMatchCount.value} jadwal selesai yang cocok',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptySchedule extends StatelessWidget {
+  const _EmptySchedule({
+    required this.filtered,
+    required this.onClear,
+    required this.onAdd,
+  });
+
+  final bool filtered;
+  final VoidCallback onClear;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const EmptyIllustration(),
+              const SizedBox(height: 8),
+              Text(
+                'Tidak ada yang cocok',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 250),
+                child: Text(
+                  'Coba kata kunci atau filter lain, atau tambah jadwal baru.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (filtered) ...[
+                    AppButton(
+                      label: 'Hapus filter',
+                      icon: Icons.refresh,
+                      variant: AppButtonVariant.secondary,
+                      onPressed: onClear,
                     ),
+                    const SizedBox(width: 8),
+                  ],
+                  AppButton(label: 'Tambah', icon: Icons.add, onPressed: onAdd),
+                ],
+              ),
             ],
           ),
         ),
@@ -429,291 +714,31 @@ class _EntryCard extends StatelessWidget {
   }
 }
 
-class _EntryDetails extends StatelessWidget {
-  const _EntryDetails({required this.entry, required this.controller});
+/// Baris daftar: header grup tanggal atau kartu jadwal.
+class _ListRow {
+  const _ListRow.header(this.label, this.count)
+    : entry = null,
+      groupLabel = null;
 
-  final Entry entry;
-  final EntriesController controller;
+  const _ListRow.entry(Entry this.entry, {this.groupLabel})
+    : label = null,
+      count = 0;
 
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final cycle = entry.repeat
-        ? 'Setiap ${entry.every} ${_unitLabel(entry.unit, entry.every)}'
-        : 'Tidak berulang';
-    return ListView(
-      shrinkWrap: true,
-      children: [
-        Row(
-          children: [
-            TypeIcon.fromSummary(entry.type, size: 48),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.type.name,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  entry.mode == EntryMode.open
-                      ? const Text('Nominal terbuka')
-                      : AmountText(
-                          amount: entry.amount,
-                          currency: entry.currency,
-                          direction: entry.direction,
-                          signed: false,
-                        ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        _DetailRow(label: 'Jatuh tempo', value: formatLongDate(entry.dueDate)),
-        _DetailRow(label: 'Pengulangan', value: cycle),
-        _DetailRow(
-          label: 'Pencatatan',
-          value: entry.exec == Exec.auto ? 'Otomatis' : 'Manual',
-        ),
-        if (entry.tenorTotal != null)
-          _DetailRow(
-            label: 'Progres tenor',
-            value: '${entry.paidCount} dari ${entry.tenorTotal} periode',
-          ),
-        if (entry.rem.isNotEmpty)
-          _DetailRow(
-            label: 'Pengingat',
-            value: entry.rem.map((day) => 'H-$day').join(', '),
-          ),
-        if (entry.notes?.isNotEmpty == true) ...[
-          const SizedBox(height: 14),
-          Text(
-            'Catatan',
-            style: textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(entry.notes!),
-        ],
-        const SizedBox(height: 18),
-        _HistoryPreview(controller: controller, entryId: entry.id),
-      ],
-    );
+  final String? label;
+  final int count;
+  final Entry? entry;
+
+  /// Grup tempat kartu ini berada (untuk aturan tanggal/chip).
+  final String? groupLabel;
+
+  T map<T>({
+    required T Function(String label, int count, bool isOverdue) header,
+    required T Function(Entry entry, String? groupLabel) entry,
+  }) {
+    final value = this.entry;
+    if (value != null) return entry(value, groupLabel);
+    return header(label!, count, label == 'Terlambat');
   }
-}
-
-class _HistoryPreview extends StatelessWidget {
-  const _HistoryPreview({required this.controller, required this.entryId});
-
-  final EntriesController controller;
-  final String entryId;
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<HistoryItem>>(
-    future: controller.fetchRecentHistory(entryId),
-    builder: (context, snapshot) {
-      final theme = Theme.of(context);
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: LinearProgressIndicator(),
-        );
-      }
-      if (snapshot.hasError) {
-        final error = snapshot.error;
-        final message = error is ApiException
-            ? error.message
-            : 'Riwayat belum dapat dimuat.';
-        return Text(
-          message,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.error,
-          ),
-        );
-      }
-      final history = snapshot.data ?? const <HistoryItem>[];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Riwayat terbaru',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          if (history.isEmpty)
-            Text(
-              'Belum ada riwayat pembayaran.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            )
-          else
-            for (final item in history)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(formatShortDate(item.date)),
-                subtitle: item.auto ? const Text('Tercatat otomatis') : null,
-                trailing: AmountText(
-                  amount: item.amount,
-                  currency: item.currency,
-                  direction: item.direction,
-                  signed: false,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-        ],
-      );
-    },
-  );
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 118,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-String _unitLabel(ScheduleUnit unit, int every) {
-  final label = switch (unit) {
-    ScheduleUnit.day => 'hari',
-    ScheduleUnit.week => 'minggu',
-    ScheduleUnit.month => 'bulan',
-    ScheduleUnit.year => 'tahun',
-  };
-  return every == 1 ? label : label;
-}
-
-enum _EntryDetailAction { edit, delete }
-
-class _EntryFilterValue {
-  const _EntryFilterValue({
-    required this.status,
-    required this.direction,
-    required this.sort,
-    required this.typeIds,
-  });
-
-  final String status;
-  final String direction;
-  final String sort;
-  final List<String> typeIds;
-}
-
-class _EntryFilterForm extends StatefulWidget {
-  const _EntryFilterForm({super.key, required this.controller});
-
-  final EntriesController controller;
-
-  @override
-  State<_EntryFilterForm> createState() => _EntryFilterFormState();
-}
-
-class _EntryFilterFormState extends State<_EntryFilterForm> {
-  late String _status = widget.controller.status.value;
-  late String _direction = widget.controller.direction.value;
-  late String _sort = widget.controller.sort.value;
-  late final Set<String> _types = widget.controller.selectedTypeIds.toSet();
-
-  _EntryFilterValue get value => _EntryFilterValue(
-    status: _status,
-    direction: _direction,
-    sort: _sort,
-    typeIds: _types.toList(),
-  );
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    children: [
-      DropdownButtonFormField<String>(
-        initialValue: _status,
-        decoration: const InputDecoration(labelText: 'Status'),
-        items: const [
-          DropdownMenuItem(value: 'all', child: Text('Semua status aktif')),
-          DropdownMenuItem(value: 'overdue', child: Text('Terlambat')),
-          DropdownMenuItem(value: 'soon', child: Text('Segera')),
-          DropdownMenuItem(value: 'done', child: Text('Selesai')),
-          DropdownMenuItem(value: 'stopped', child: Text('Dihentikan')),
-        ],
-        onChanged: (value) => setState(() => _status = value ?? 'all'),
-      ),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-        initialValue: _direction,
-        decoration: const InputDecoration(labelText: 'Jenis dana'),
-        items: const [
-          DropdownMenuItem(
-            value: 'all',
-            child: Text('Pemasukan dan pengeluaran'),
-          ),
-          DropdownMenuItem(value: 'out', child: Text('Pengeluaran')),
-          DropdownMenuItem(value: 'in', child: Text('Pemasukan')),
-        ],
-        onChanged: (value) => setState(() => _direction = value ?? 'all'),
-      ),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-        initialValue: _sort,
-        decoration: const InputDecoration(labelText: 'Urutkan'),
-        items: const [
-          DropdownMenuItem(value: 'due', child: Text('Jatuh tempo terdekat')),
-          DropdownMenuItem(value: 'amount', child: Text('Nominal terbesar')),
-          DropdownMenuItem(value: 'name', child: Text('Nama A-Z')),
-        ],
-        onChanged: (value) => setState(() => _sort = value ?? 'due'),
-      ),
-      const SizedBox(height: 16),
-      Text(
-        'Tipe',
-        style: Theme.of(context).textTheme.titleSmall
-            ?.copyWith(fontWeight: FontWeight.w700),
-      ),
-      for (final type in widget.controller.types)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _types.contains(type.id),
-          title: Text(type.name),
-          secondary: TypeIcon.fromType(type, size: 34),
-          onChanged: (selected) => setState(() {
-            selected == true ? _types.add(type.id) : _types.remove(type.id);
-          }),
-        ),
-    ],
-  );
 }
 
 class _InlineError extends StatelessWidget {
