@@ -72,6 +72,33 @@ class Entry {
   final DateTime updatedAt;
   final TypeSummary type;
 
+  /// Jatuh tempo periode berikutnya sesuai interval dan anchorDay.
+  DateTime get nextDueDate =>
+      addInterval(dueDate, unit, every, anchorDay: anchorDay);
+
+  /// Jadwal memenuhi syarat dicatat otomatis oleh server.
+  bool get canAutoRun =>
+      stopped == null &&
+      exec == Exec.auto &&
+      mode == EntryMode.fixed &&
+      amount > 0;
+
+  /// Periode saat ini akan dicatat otomatis saat jatuh tempo tiba.
+  bool get willAutoRun {
+    if (!canAutoRun || completed) return false;
+    final due = dateOnly(dueDate);
+    final from = dateOnly(autoFrom);
+    final skip = autoSkip;
+    return !due.isBefore(from) && (skip == null || !isSameDay(due, skip));
+  }
+
+  /// Toggle Otomatis tampil hanya untuk jadwal tetap yang masih aktif.
+  bool get canToggleAuto =>
+      mode == EntryMode.fixed && amount > 0 && stopped == null && !completed;
+
+  /// Jadwal boleh dilewati atau dihentikan.
+  bool get canSkip => !completed && repeat && tenorTotal == null;
+
   factory Entry.fromJson(Map<String, dynamic> json) {
     return Entry(
       id: asString(json['id']),

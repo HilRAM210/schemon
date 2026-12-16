@@ -237,6 +237,17 @@ class EntriesController extends GetxController {
     return result.items.take(4).toList(growable: false);
   }
 
+  /// Ganti jadwal di daftar utama dan ringkasan beranda secara lokal tanpa
+  /// menunggu refresh jaringan, dipakai setelah aksi pada jadwal.
+  void updateLocalEntry(Entry updated) {
+    final index = entries.indexWhere((item) => item.id == updated.id);
+    if (index >= 0) entries[index] = updated;
+    final dashboardIndex = dashboardItems.indexWhere(
+      (item) => item.id == updated.id,
+    );
+    if (dashboardIndex >= 0) dashboardItems[dashboardIndex] = updated;
+  }
+
   @override
   void onClose() {
     _searchTimer?.cancel();

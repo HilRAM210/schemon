@@ -1,5 +1,6 @@
 /// Sheet detail jadwal sesuai prototipe: identitas, kartu nominal, baris info,
-/// progres tenor, catatan, dan empat riwayat terakhir.
+/// progres tenor, catatan, empat riwayat terakhir, dan aksi Fase 3 (bayar,
+/// bayar sekaligus, lewati, hentikan, aktifkan, otomatis, edit, hapus).
 library;
 
 import 'package:flutter/material.dart';
@@ -8,142 +9,78 @@ import 'package:get/get.dart';
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/entries_controller.dart';
+import '../../controllers/entry_actions_controller.dart';
+import '../../models/action_result.dart';
 import '../../models/api_error.dart';
 import '../../models/entry.dart';
 import '../../models/enums.dart';
 import '../../models/history_item.dart';
+import '../../utils/amount_input.dart';
 import '../../utils/date_helper.dart';
 import '../../utils/formatters.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_date_field.dart';
+import '../widgets/app_switch.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/confirm_sheet.dart';
+import '../widgets/money_field.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/type_icon.dart';
 import 'entry_form_sheet.dart';
+import 'entry_history_sheet.dart';
+import 'entry_multi_pay_sheet.dart';
 
-/// Buka sheet detail jadwal. Tombol Edit dan Hapus membuka sheet kedua
-/// **menumpuk di atas** sheet ini: batal/kembali berarti kembali ke detail,
-/// tersimpan/terhapus berarti keduanya tertutup.
+/// Buka sheet detail jadwal. Aksi yang membuka sheet lain (edit, bayar
+/// sekaligus, detail riwayat) menumpuk di atas sheet ini; aksi yang selesai
+/// menutup detail lalu menampilkan toast lewat [context] halaman induk.
 Future<void> showEntryDetailSheet(
   BuildContext context, {
   required EntriesController controller,
   required Entry entry,
 }) {
+  final actions = Get.find<EntryActionsController>();
   return showAppBottomSheet<void>(
     context: context,
     title: 'Detail Jadwal',
-    builder: (sheetContext) =>
-        _EntryDetails(entry: entry, controller: controller),
-    footer: Builder(
-      builder: (sheetContext) => Row(
-        children: [
-          Expanded(
-            child: AppButton(
-              label: 'Hapus',
-              icon: Icons.delete_outline,
-              variant: AppButtonVariant.danger,
-              onPressed: () =>
-                  _deleteEntry(context, sheetContext, controller, entry),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: AppButton(
-              label: 'Edit',
-              icon: Icons.edit_outlined,
-              onPressed: () => _editEntry(sheetContext, controller, entry),
-            ),
-          ),
-        ],
-      ),
+    builder: (_) => _EntryDetails(
+      entry: entry,
+      controller: controller,
+      actions: actions,
+      rootContext: context,
     ),
   );
-}
-
-/// Form edit muncul di atas detail; simpan berarti tutup keduanya.
-Future<void> _editEntry(
-  BuildContext sheetContext,
-  EntriesController controller,
-  Entry entry,
-) async {
-  final saved = await showEntryFormSheet(
-    sheetContext,
-    controller: controller,
-    entry: entry,
-  );
-  if (saved && sheetContext.mounted) {
-    Navigator.of(sheetContext).pop();
-  }
-}
-
-/// Konfirmasi hapus muncul di atas detail; hapus berarti tutup keduanya.
-Future<void> _deleteEntry(
-  BuildContext rootContext,
-  BuildContext sheetContext,
-  EntriesController controller,
-  Entry entry,
-) async {
-  final confirmed = await showAppBottomSheet<bool>(
-    context: sheetContext,
-    title: 'Hapus jadwal ini?',
-    subtitle: '“${entry.name}” beserta riwayatnya akan dihapus permanen.',
-    builder: (_) => const Text(
-      'Tindakan ini tidak dapat diurungkan. Pastikan jadwal yang benar '
-      'sebelum menghapus.',
-    ),
-    footer: Builder(
-      builder: (confirmContext) => Row(
-        children: [
-          Expanded(
-            child: AppButton(
-              label: 'Batal',
-              variant: AppButtonVariant.ghost,
-              onPressed: () => Navigator.pop(confirmContext, false),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: AppButton(
-              label: 'Hapus',
-              variant: AppButtonVariant.dangerSolid,
-              onPressed: () => Navigator.pop(confirmContext, true),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (confirmed != true) return;
-  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-  try {
-    await controller.deleteEntry(entry.id);
-    if (rootContext.mounted) showAppToast(rootContext, 'Jadwal dihapus.');
-  } on ApiException catch (error) {
-    if (rootContext.mounted) {
-      showAppToast(rootContext, error.message, long: true);
-    }
-  } catch (_) {
-    if (rootContext.mounted) {
-      showAppToast(rootContext, 'Jadwal gagal dihapus. Coba lagi.', long: true);
-    }
-  }
 }
 
 class _EntryDetails extends StatefulWidget {
-  const _EntryDetails({required this.entry, required this.controller});
+  const _EntryDetails({
+    required this.entry,
+    required this.controller,
+    required this.actions,
+    required this.rootContext,
+  });
 
   final Entry entry;
   final EntriesController controller;
+  final EntryActionsController actions;
+  final BuildContext rootContext;
 
   @override
   State<_EntryDetails> createState() => _EntryDetailsState();
 }
 
 class _EntryDetailsState extends State<_EntryDetails> {
+  late Entry _entry = widget.entry;
   List<HistoryItem>? _history;
   Object? _historyError;
-
-  Entry get entry => widget.entry;
+  bool _busy = false;
+  String? _actionError;
+  bool _payFormOpen = false;
+  bool _payInvalid = false;
+  final _payAmount = TextEditingController();
+  final _payFocus = FocusNode();
+  late DateTime _resumeDate = dateOnly(DateTime.now());
+  bool _resumeInvalid = false;
 
   @override
   void initState() {
@@ -151,13 +88,416 @@ class _EntryDetailsState extends State<_EntryDetails> {
     _loadHistory();
   }
 
+  @override
+  void dispose() {
+    _payAmount.dispose();
+    _payFocus.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadHistory() async {
     try {
-      _history = await widget.controller.fetchRecentHistory(entry.id);
+      final result = await widget.actions.fetchHistory(_entry.id);
+      _history = result.items.take(4).toList(growable: false);
+      _historyError = null;
     } catch (error) {
       _historyError = error;
     }
     if (mounted) setState(() {});
+  }
+
+  void _retryHistory() {
+    setState(() {
+      _history = null;
+      _historyError = null;
+    });
+    _loadHistory();
+  }
+
+  bool get _canPay => !_entry.completed;
+
+  String get _verb =>
+      _entry.direction == Direction.income ? 'diterima' : 'dibayar';
+
+  String get _payLabel => _entry.direction == Direction.income
+      ? 'Tandai Diterima'
+      : 'Tandai Dibayar';
+
+  String get _payAskLabel => _entry.direction == Direction.income
+      ? 'Catat Penerimaan'
+      : 'Catat Pembayaran';
+
+  void _toastTop(String message, {bool error = false}) {
+    if (!mounted) return;
+    showAppTopToast(context, message, error: error);
+  }
+
+  Future<void> _toggleAuto(bool value) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _actionError = null;
+    });
+    try {
+      final result = await widget.actions.setAuto(
+        _entry,
+        value ? Exec.auto : Exec.manual,
+      );
+      if (!mounted) return;
+      setState(() => _entry = result.entry);
+      _toastTop(result.message);
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() => _actionError = error.message);
+        _toastTop(error.message, error: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        const message = 'Terjadi kesalahan. Coba lagi.';
+        setState(() => _actionError = message);
+        _toastTop(message, error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startPay() async {
+    if (_busy) return;
+    if (_entry.mode == EntryMode.fixed) {
+      await _pay();
+      return;
+    }
+    setState(() {
+      _payFormOpen = true;
+      _payInvalid = false;
+      _actionError = null;
+      _payAmount.text = formatAmountInput(_entry.amount, _entry.currency);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _payFocus.requestFocus();
+    });
+  }
+
+  void _cancelPayForm() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _payFormOpen = false;
+      _payInvalid = false;
+      _actionError = null;
+    });
+  }
+
+  Future<void> _confirmPay() async {
+    final amount = parseAmountInput(_payAmount.text, _entry.currency);
+    if (amount <= 0) {
+      setState(() {
+        _payInvalid = true;
+        _actionError = 'Nominal wajib diisi.';
+      });
+      return;
+    }
+    await _pay(amount: amount);
+  }
+
+  Future<void> _pay({double? amount}) async {
+    await _perform(
+      () => widget.actions.pay(
+        _entry,
+        amount: _entry.mode == EntryMode.fixed ? null : amount,
+      ),
+      undo: (result) => widget.actions.undoPay(result),
+    );
+  }
+
+  Future<void> _skip() async {
+    if (_busy) return;
+    final next = _entry.nextDueDate;
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Lewati periode ini?',
+      message:
+          'Periode ${formatShortDate(_entry.dueDate)} tidak dihitung dan '
+          'tidak masuk riwayat. Jadwal lanjut ke ${formatShortDate(next)}. '
+          'Bisa diurungkan.',
+      okLabel: 'Lewati',
+    );
+    if (!confirmed || !mounted) return;
+    await _perform(
+      () => widget.actions.skip(_entry),
+      undo: (result) async =>
+          (await widget.actions.undoSkip(result.entry)).message,
+    );
+  }
+
+  Future<void> _stop() async {
+    if (_busy) return;
+    final today = dateOnly(DateTime.now());
+    final late = dateOnly(_entry.dueDate).isBefore(today);
+    bool? keepOverdue;
+    if (late) {
+      final choice = await showAppBottomSheet<bool>(
+        context: context,
+        title: 'Hentikan jadwal ini?',
+        builder: (sheetContext) => Text(
+          'Ada periode yang sudah lewat dan belum ditandai. Mau tetap '
+          'ditagih atau dibatalkan? Riwayat tetap tersimpan.',
+          style: Theme.of(sheetContext).textTheme.bodyMedium
+              ?.copyWith(height: 1.5),
+        ),
+        footer: Builder(
+          builder: (sheetContext) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: 'Batal',
+                      variant: AppButtonVariant.ghost,
+                      onPressed: () => Navigator.pop(sheetContext),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppButton(
+                      label: 'Tetap tagih',
+                      onPressed: () => Navigator.pop(sheetContext, true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              AppButton(
+                label: 'Batalkan tunggakan',
+                variant: AppButtonVariant.danger,
+                expanded: true,
+                onPressed: () => Navigator.pop(sheetContext, false),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      keepOverdue = choice;
+    } else {
+      final confirmed = await showConfirmSheet(
+        context,
+        title: 'Hentikan jadwal ini?',
+        message:
+            'Tidak ada pengingat atau catatan otomatis lagi. Riwayat tetap '
+            'tersimpan.',
+        okLabel: 'Hentikan',
+      );
+      if (!confirmed || !mounted) return;
+      keepOverdue = null;
+    }
+    if (!mounted) return;
+    await _perform(
+      () => widget.actions.stop(_entry, keepOverdue: keepOverdue),
+      undo: (result) async =>
+          (await widget.actions.undoStop(result.entry)).message,
+    );
+  }
+
+  Future<void> _chooseResumeDate() async {
+    final today = dateOnly(DateTime.now());
+    final initial = _resumeDate.isBefore(today) ? today : _resumeDate;
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: DateTime(today.year + 5, 12, 31),
+      helpText: 'Pilih jatuh tempo baru',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+    );
+    if (selected != null && mounted) {
+      setState(() {
+        _resumeDate = dateOnly(selected);
+        _resumeInvalid = false;
+        _actionError = null;
+      });
+    }
+  }
+
+  Future<void> _resume() async {
+    if (_busy) return;
+    final today = dateOnly(DateTime.now());
+    if (_entry.completed && _resumeDate.isBefore(today)) {
+      setState(() => _resumeInvalid = true);
+      _toastTop('Pilih tanggal hari ini atau setelahnya', error: true);
+      return;
+    }
+    await _perform(
+      () => widget.actions.resume(
+        _entry,
+        dueDate: _entry.completed ? _resumeDate : null,
+      ),
+    );
+  }
+
+  Future<void> _openMultiPay() async {
+    if (_busy) return;
+    final result = await showEntryMultiPaySheet(
+      context,
+      entry: _entry,
+      actions: widget.actions,
+    );
+    if (result == null || !mounted) return;
+    final rootContext = widget.rootContext;
+    Navigator.of(context).pop();
+    if (!rootContext.mounted) return;
+    _showUndoToast(
+      rootContext,
+      result.message,
+      () => widget.actions.undoPay(result),
+    );
+  }
+
+  Future<void> _openHistory(HistoryItem item) async {
+    if (_busy || item.id == null) return;
+    final outcome = await showEntryHistorySheet(
+      context,
+      entry: _entry,
+      item: item,
+      actions: widget.actions,
+    );
+    if (outcome == null || !mounted) return;
+    final rootContext = widget.rootContext;
+    Navigator.of(context).pop();
+    if (rootContext.mounted) showAppToast(rootContext, outcome.message);
+  }
+
+  Future<void> _edit() async {
+    if (_busy) return;
+    final saved = await showEntryFormSheet(
+      context,
+      controller: widget.controller,
+      entry: _entry,
+    );
+    if (saved && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmDelete() async {
+    if (_busy) return;
+    final confirmed = await showAppBottomSheet<bool>(
+      context: context,
+      title: 'Hapus jadwal ini?',
+      subtitle: '“${_entry.name}” beserta riwayatnya akan dihapus permanen.',
+      builder: (_) => const Text(
+        'Tindakan ini tidak dapat diurungkan. Pastikan jadwal yang benar '
+        'sebelum menghapus.',
+      ),
+      footer: Builder(
+        builder: (confirmContext) => Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: 'Batal',
+                variant: AppButtonVariant.ghost,
+                onPressed: () => Navigator.pop(confirmContext, false),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppButton(
+                label: 'Hapus',
+                variant: AppButtonVariant.dangerSolid,
+                onPressed: () => Navigator.pop(confirmContext, true),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _actionError = null;
+    });
+    try {
+      await widget.controller.deleteEntry(_entry.id);
+      if (!mounted) return;
+      final rootContext = widget.rootContext;
+      Navigator.of(context).pop();
+      if (rootContext.mounted) showAppToast(rootContext, 'Jadwal dihapus.');
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _actionError = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _actionError = 'Jadwal gagal dihapus. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Jalankan aksi yang menutup sheet detail saat sukses, lalu tampilkan
+  /// toast pesan API (dengan "Urungkan" bila [undo] tersedia).
+  Future<void> _perform(
+    Future<ActionResult> Function() action, {
+    Future<String?> Function(ActionResult result)? undo,
+  }) async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _actionError = null;
+    });
+    try {
+      final result = await action();
+      if (!mounted) return;
+      final rootContext = widget.rootContext;
+      Navigator.of(context).pop();
+      if (!rootContext.mounted) return;
+      if (undo == null) {
+        showAppToast(rootContext, result.message);
+      } else {
+        _showUndoToast(rootContext, result.message, () => undo(result));
+      }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _actionError = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _actionError = 'Terjadi kesalahan. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showUndoToast(
+    BuildContext rootContext,
+    String message,
+    Future<String?> Function() runUndo,
+  ) {
+    showAppToast(
+      rootContext,
+      message,
+      actionLabel: 'Urungkan',
+      long: true,
+      onAction: () async {
+        try {
+          final undoMessage = await runUndo();
+          if (rootContext.mounted) {
+            showAppToast(rootContext, undoMessage ?? 'Dipulihkan.');
+          }
+        } on ApiException catch (error) {
+          if (rootContext.mounted) {
+            showAppToast(rootContext, error.message, long: true);
+          }
+        } catch (_) {
+          if (rootContext.mounted) {
+            showAppToast(
+              rootContext,
+              'Gagal mengurungkan. Coba lagi.',
+              long: true,
+            );
+          }
+        }
+      },
+    );
   }
 
   @override
@@ -168,25 +508,26 @@ class _EntryDetailsState extends State<_EntryDetails> {
         ? AppColors.dark
         : AppColors.light;
     final usdRate = Get.find<AuthController>().user.value?.usdRate ?? 0;
-    final lastPaid = (entry.status == EntryStatus.done || _history == null)
+    final lastPaid = (_entry.status == EntryStatus.done || _history == null)
         ? null
         : _history!.firstOrNull;
 
     return ListView(
       shrinkWrap: true,
       physics: const AlwaysScrollableScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            TypeIcon.fromSummary(entry.type, size: 48),
+            TypeIcon.fromSummary(_entry.type, size: 48),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    entry.name,
+                    _entry.name,
                     style: textTheme.titleLarge?.copyWith(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -197,15 +538,15 @@ class _EntryDetailsState extends State<_EntryDetails> {
                   Row(
                     children: [
                       _TypeTag(
-                        label: entry.type.name,
-                        color: TypeColor.fromWire(entry.type.color),
+                        label: _entry.type.name,
+                        color: TypeColor.fromWire(_entry.type.color),
                       ),
                       const SizedBox(width: 6),
-                      entry.stopped != null
+                      _entry.stopped != null
                           ? const StatusChip(kind: StatusChipKind.stopped)
                           : StatusChip.fromStatus(
-                              entry.status,
-                              tenor: entry.tenorTotal != null,
+                              _entry.status,
+                              tenor: _entry.tenorTotal != null,
                             ),
                     ],
                   ),
@@ -222,9 +563,9 @@ class _EntryDetailsState extends State<_EntryDetails> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${entry.direction == Direction.income ? 'Nominal diterima' : 'Nominal'}'
-                  '${entry.mode == EntryMode.estimate ? ' (estimasi)' : ''}'
-                  '${entry.mode == EntryMode.open ? ' (terbuka)' : ''}',
+                  '${_entry.direction == Direction.income ? 'Nominal diterima' : 'Nominal'}'
+                  '${_entry.mode == EntryMode.estimate ? ' (estimasi)' : ''}'
+                  '${_entry.mode == EntryMode.open ? ' (terbuka)' : ''}',
                   style: textTheme.bodySmall?.copyWith(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -232,7 +573,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                entry.mode == EntryMode.open && entry.amount == 0
+                _entry.mode == EntryMode.open && _entry.amount == 0
                     ? Text(
                         'Diisi saat selesai',
                         style: textTheme.titleLarge?.copyWith(
@@ -243,22 +584,22 @@ class _EntryDetailsState extends State<_EntryDetails> {
                         ),
                       )
                     : Text(
-                        '${entry.mode == EntryMode.estimate ? '± ' : ''}'
-                        '${formatAmount(entry.amount, entry.currency.wire)}',
+                        '${_entry.mode == EntryMode.estimate ? '± ' : ''}'
+                        '${formatAmount(_entry.amount, _entry.currency.wire)}',
                         style: textTheme.titleLarge?.copyWith(
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
-                          color: entry.direction == Direction.income
+                          color: _entry.direction == Direction.income
                               ? palette.success
                               : theme.colorScheme.onSurface,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                if (entry.currency == Currency.usd) ...[
+                if (_entry.currency == Currency.usd) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Setara ${formatAmount(entry.amount * usdRate, 'IDR')} '
+                    'Setara ${formatAmount(_entry.amount * usdRate, 'IDR')} '
                     '(kurs ${formatAmount(usdRate, 'IDR')} per \$1)',
                     style: textTheme.bodySmall?.copyWith(
                       fontSize: 12,
@@ -277,7 +618,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      formatLongDate(entry.dueDate),
+                      formatLongDate(_entry.dueDate),
                       style: textTheme.bodyMedium?.copyWith(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -330,30 +671,33 @@ class _EntryDetailsState extends State<_EntryDetails> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _InfoRow(
-                icon: entry.exec == Exec.auto
+                icon: _entry.canAutoRun
                     ? Icons.bolt
                     : Icons.pan_tool_alt_outlined,
+                trailing: _entry.canToggleAuto
+                    ? AppSwitch(
+                        value: _entry.exec == Exec.auto,
+                        onChanged: _busy ? null : _toggleAuto,
+                      )
+                    : null,
                 spans: [
+                  TextSpan(text: _entry.canAutoRun ? 'Dicatat ' : 'Ditandai '),
                   TextSpan(
-                    text: entry.exec == Exec.auto ? 'Dicatat ' : 'Ditandai ',
-                  ),
-                  TextSpan(
-                    text: entry.exec == Exec.auto ? 'otomatis' : 'manual',
+                    text: _entry.canAutoRun ? 'otomatis' : 'manual',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  if (entry.exec == Exec.manual)
-                    const TextSpan(text: ' olehmu'),
+                  if (!_entry.canAutoRun) const TextSpan(text: ' olehmu'),
                 ],
               ),
               _InfoRow(
                 icon: Icons.repeat,
                 spans: [
-                  if (entry.repeat) ...[
+                  if (_entry.repeat) ...[
                     const TextSpan(text: 'Berulang setiap '),
                     TextSpan(
                       text: repeatLabel(
-                        entry.unit,
-                        entry.every,
+                        _entry.unit,
+                        _entry.every,
                       ).replaceFirst('setiap ', ''),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
@@ -362,31 +706,31 @@ class _EntryDetailsState extends State<_EntryDetails> {
                 ],
               ),
               _InfoRow(
-                icon: entry.rem.isEmpty
+                icon: _entry.rem.isEmpty
                     ? Icons.notifications_none
                     : Icons.notifications_active_outlined,
                 spans: [
-                  if (entry.rem.isEmpty)
+                  if (_entry.rem.isEmpty)
                     const TextSpan(text: 'Tanpa pengingat')
                   else ...[
                     const TextSpan(text: 'Pengingat '),
                     TextSpan(
-                      text: remLabel(entry.rem),
+                      text: remLabel(_entry.rem),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ],
                 ],
               ),
               _InfoRow(
-                icon: entry.direction == Direction.income
+                icon: _entry.direction == Direction.income
                     ? Icons.south_east
                     : Icons.north_east,
-                textColor: entry.direction == Direction.income
+                textColor: _entry.direction == Direction.income
                     ? palette.success
                     : null,
                 spans: [
                   TextSpan(
-                    text: entry.direction == Direction.income
+                    text: _entry.direction == Direction.income
                         ? 'Pemasukan'
                         : 'Pengeluaran',
                   ),
@@ -395,7 +739,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
             ],
           ),
         ),
-        if (entry.tenorTotal != null) ...[
+        if (_entry.tenorTotal != null) ...[
           const SizedBox(height: 16),
           Card(
             child: Padding(
@@ -416,7 +760,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
                         ),
                       ),
                       Text(
-                        '${entry.paidCount} dari ${entry.tenorTotal} periode',
+                        '${_entry.paidCount} dari ${_entry.tenorTotal} periode',
                         style: textTheme.bodySmall?.copyWith(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -429,14 +773,14 @@ class _EntryDetailsState extends State<_EntryDetails> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(999),
                     child: LinearProgressIndicator(
-                      value: entry.paidCount / entry.tenorTotal!,
+                      value: _entry.paidCount / _entry.tenorTotal!,
                       minHeight: 8,
                       backgroundColor: theme.colorScheme.outlineVariant
                           .withValues(alpha: 0.6),
                     ),
                   ),
-                  if (entry.mode != EntryMode.open &&
-                      entry.paidCount < entry.tenorTotal!) ...[
+                  if (_entry.mode != EntryMode.open &&
+                      _entry.paidCount < _entry.tenorTotal!) ...[
                     const SizedBox(height: 8),
                     Text.rich(
                       TextSpan(
@@ -448,9 +792,9 @@ class _EntryDetailsState extends State<_EntryDetails> {
                         children: [
                           TextSpan(
                             text: formatAmount(
-                              entry.amount *
-                                  (entry.tenorTotal! - entry.paidCount),
-                              entry.currency.wire,
+                              _entry.amount *
+                                  (_entry.tenorTotal! - _entry.paidCount),
+                              _entry.currency.wire,
                             ),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
@@ -469,7 +813,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
             ),
           ),
         ],
-        if (entry.notes?.isNotEmpty == true) ...[
+        if (_entry.notes?.isNotEmpty == true) ...[
           const SizedBox(height: 16),
           Container(
             width: double.infinity,
@@ -480,7 +824,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
               border: Border.all(color: palette.line),
             ),
             child: Text(
-              entry.notes!,
+              _entry.notes!,
               style: textTheme.bodyMedium?.copyWith(
                 fontSize: 13.5,
                 height: 1.5,
@@ -491,23 +835,32 @@ class _EntryDetailsState extends State<_EntryDetails> {
         ],
         const SizedBox(height: 16),
         _buildHistory(theme, textTheme, palette),
+        const SizedBox(height: 16),
+        Divider(
+          height: 1,
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+        const SizedBox(height: 16),
+        _buildActions(theme, textTheme, palette),
+        const SizedBox(height: 8),
       ],
     );
   }
 
   String get _relativeLabel {
-    if (entry.status == EntryStatus.done) {
-      return entry.stopped != null ? 'Dihentikan' : 'Selesai';
+    if (_entry.status == EntryStatus.done) {
+      return _entry.stopped != null ? 'Dihentikan' : 'Selesai';
     }
-    return relativeDueLabel(entry.dueDate);
+    return relativeDueLabel(_entry.dueDate);
   }
 
   Color _relativeColor(ThemeData theme, Palette palette) {
-    if (entry.status == EntryStatus.done) {
+    if (_entry.status == EntryStatus.done) {
       return theme.colorScheme.onSurfaceVariant;
     }
-    if (entry.status == EntryStatus.overdue) return palette.danger;
-    if (entry.status == EntryStatus.today || entry.status == EntryStatus.soon) {
+    if (_entry.status == EntryStatus.overdue) return palette.danger;
+    if (_entry.status == EntryStatus.today ||
+        _entry.status == EntryStatus.soon) {
       return palette.accent;
     }
     return theme.colorScheme.onSurfaceVariant;
@@ -519,9 +872,21 @@ class _EntryDetailsState extends State<_EntryDetails> {
       final message = error is ApiException
           ? error.message
           : 'Riwayat belum dapat dimuat.';
-      return Text(
-        message,
-        style: textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              message,
+              style: textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _busy ? null : _retryHistory,
+            child: const Text('Coba lagi'),
+          ),
+        ],
       );
     }
     final history = _history;
@@ -544,62 +909,418 @@ class _EntryDetailsState extends State<_EntryDetails> {
           ),
         ),
         const SizedBox(height: 2),
-        for (final (index, item) in history.indexed) ...[
-          if (index > 0)
-            Divider(
-              height: 1,
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
-            ),
+        if (history.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
+            child: Text(
+              'Belum ada riwayat.',
+              style: textTheme.bodySmall?.copyWith(
+                fontSize: 12.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final (index, item) in history.indexed) ...[
+            if (index > 0)
+              Divider(
+                height: 1,
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+              ),
+            _historyRow(theme, textTheme, palette, item),
+          ],
+      ],
+    );
+  }
+
+  Widget _historyRow(
+    ThemeData theme,
+    TextTheme textTheme,
+    Palette palette,
+    HistoryItem item,
+  ) {
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: palette.success.withValues(alpha: 0.10),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.check, size: 14, color: palette.success),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: palette.success.withValues(alpha: 0.10),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.check, size: 14, color: palette.success),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        formatDayDate(item.date),
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      Text(
-                        'Periode ${formatShortDate(item.date)}'
-                        '${item.auto ? ', otomatis' : ''}',
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                Text(
+                  formatDayDate(item.date),
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 Text(
-                  formatAmount(item.amount, item.currency.wire),
+                  'Periode ${formatShortDate(item.forPeriod ?? item.date)}'
+                  '${item.auto ? ', otomatis' : ''}',
                   style: textTheme.bodySmall?.copyWith(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
           ),
+          Text(
+            formatAmount(item.amount, item.currency.wire),
+            style: textTheme.bodySmall?.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (item.id == null) return row;
+    return InkWell(
+      onTap: _busy ? null : () => _openHistory(item),
+      borderRadius: BorderRadius.circular(10),
+      child: row,
+    );
+  }
+
+  Widget _buildActions(ThemeData theme, TextTheme textTheme, Palette palette) {
+    final tiles = <Widget>[
+      if (_entry.tenorTotal != null && !_entry.completed)
+        _ActionTile(
+          icon: Icons.layers_outlined,
+          label: 'Bayar sekaligus',
+          tone: _ActionTone.soft,
+          onTap: _busy ? null : _openMultiPay,
+        ),
+      if (_entry.canSkip)
+        _ActionTile(
+          icon: Icons.skip_next_outlined,
+          label: 'Lewati',
+          tone: _ActionTone.ghost,
+          onTap: _busy ? null : _skip,
+        ),
+      if (_entry.stopped != null)
+        _ActionTile(
+          icon: Icons.restart_alt,
+          label: 'Aktifkan',
+          tone: _ActionTone.ghost,
+          onTap: _busy ? null : _resume,
+        )
+      else if (_entry.canSkip)
+        _ActionTile(
+          icon: Icons.stop_circle_outlined,
+          label: 'Hentikan',
+          tone: _ActionTone.ghost,
+          onTap: _busy ? null : _stop,
+        ),
+      _ActionTile(
+        icon: Icons.edit_outlined,
+        label: 'Edit',
+        tone: _ActionTone.soft,
+        onTap: _busy ? null : _edit,
+      ),
+      _ActionTile(
+        icon: Icons.delete_outline,
+        label: 'Hapus',
+        tone: _ActionTone.danger,
+        onTap: _busy ? null : _confirmDelete,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildPayArea(theme, textTheme, palette),
+        if (_entry.stopped != null && _entry.completed) ...[
+          const SizedBox(height: 12),
+          AppDateField(
+            label: 'Jatuh tempo kalau diaktifkan lagi',
+            value: _resumeDate,
+            hasError: _resumeInvalid,
+            enabled: !_busy,
+            onTap: _chooseResumeDate,
+          ),
+        ],
+        if (_entry.stopped != null && !_entry.completed) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Dihentikan. Tinggal tunggakan yang perlu diselesaikan.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (index, tile) in tiles.indexed) ...[
+              if (index > 0) const SizedBox(width: 8),
+              Expanded(child: tile),
+            ],
+          ],
+        ),
+        if (_actionError != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _actionError!,
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.error,
+            ),
+          ),
         ],
       ],
+    );
+  }
+
+  Widget _buildPayArea(ThemeData theme, TextTheme textTheme, Palette palette) {
+    if (_entry.willAutoRun) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.primarySoft.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.bolt, size: 16, color: palette.primary),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Tercatat otomatis pada ${formatGroupDate(_entry.dueDate)}',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!_canPay) {
+      return Container(
+        height: 50,
+        decoration: BoxDecoration(
+          color: palette.success.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.celebration_outlined, size: 20, color: palette.success),
+            const SizedBox(width: 8),
+            Text(
+              _entry.tenorTotal != null
+                  ? 'Sudah lunas, selamat!'
+                  : 'Sudah selesai',
+              style: textTheme.titleSmall?.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: palette.success,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_payFormOpen && _entry.mode != EntryMode.fixed) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: palette.primary.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'Nominal yang $_verb',
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  ' *',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            MoneyField(
+              controller: _payAmount,
+              focusNode: _payFocus,
+              currency: _entry.currency,
+              hasError: _payInvalid,
+              fontSize: 20,
+              onChanged: (_) => setState(() {
+                _payInvalid = false;
+                _actionError = null;
+              }),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Batal',
+                    variant: AppButtonVariant.ghost,
+                    onPressed: _busy ? null : _cancelPayForm,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppButton(
+                    label: 'Simpan',
+                    icon: Icons.check,
+                    loading: _busy,
+                    onPressed: _confirmPay,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_entry.canAutoRun) ...[
+          Text(
+            'Periode ini perlu kamu tandai sendiri.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        SizedBox(
+          height: 50,
+          child: AppButton(
+            label: _entry.mode == EntryMode.fixed ? _payLabel : _payAskLabel,
+            icon: _entry.mode == EntryMode.fixed
+                ? Icons.check
+                : Icons.edit_outlined,
+            expanded: true,
+            loading: _busy,
+            onPressed: _startPay,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _ActionTone { soft, ghost, danger }
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.tone,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final _ActionTone tone;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
+    final (
+      Color background,
+      Color foreground,
+      BorderSide side,
+    ) = switch (tone) {
+      _ActionTone.soft => (
+        palette.line.withValues(alpha: 0.5),
+        palette.ink,
+        BorderSide.none,
+      ),
+      _ActionTone.ghost => (
+        Colors.transparent,
+        palette.sub,
+        BorderSide(color: palette.line),
+      ),
+      _ActionTone.danger => (
+        palette.danger.withValues(alpha: 0.10),
+        palette.danger,
+        BorderSide(color: palette.danger.withValues(alpha: 0.30)),
+      ),
+    };
+    final enabled = onTap != null;
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: side,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 17, color: foreground),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11.2,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                    color: foreground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -633,11 +1354,17 @@ class _TypeTag extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.spans, this.textColor});
+  const _InfoRow({
+    required this.icon,
+    required this.spans,
+    this.textColor,
+    this.trailing,
+  });
 
   final IconData icon;
   final List<InlineSpan> spans;
   final Color? textColor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -663,6 +1390,7 @@ class _InfoRow extends StatelessWidget {
               ),
             ),
           ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
       ),
     );

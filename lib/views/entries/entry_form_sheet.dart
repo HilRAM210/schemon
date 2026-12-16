@@ -3,9 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
@@ -15,6 +13,7 @@ import '../../models/entry.dart';
 import '../../models/enums.dart';
 import '../../models/inputs.dart';
 import '../../models/schedule_type.dart';
+import '../../utils/amount_input.dart';
 import '../../utils/date_helper.dart';
 import '../../utils/formatters.dart';
 import '../../utils/validators.dart';
@@ -25,6 +24,7 @@ import '../widgets/app_switch.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/empty_illustration.dart';
+import '../widgets/money_field.dart';
 import '../widgets/reminder_chips.dart';
 import '../widgets/stepper_input.dart';
 import '../widgets/type_icon.dart';
@@ -241,7 +241,7 @@ class _EntryFormState extends State<_EntryForm> {
       _name.text = entry.name;
       _amount.text = entry.mode == EntryMode.open
           ? ''
-          : _amountForEditing(entry.amount, entry.currency);
+          : formatAmountInput(entry.amount, entry.currency);
       _notes.text = entry.notes ?? '';
       _type = widget.controller.types.firstWhereOrNull(
         (type) => type.id == entry.typeId,
@@ -263,11 +263,6 @@ class _EntryFormState extends State<_EntryForm> {
     }
     if (_exec == Exec.auto) _forceFixedMode();
   }
-
-  String _amountForEditing(double amount, Currency currency) =>
-      currency == Currency.idr
-      ? NumberFormat.decimalPattern('id_ID').format(amount.round())
-      : amount.toStringAsFixed(2).replaceAll('.', ',');
 
   /// Salin bawaan tipe; hanya untuk form baru, edit mempertahankan pilihan.
   void _copyTypeDefaults(ScheduleType? type) {
@@ -355,7 +350,8 @@ class _EntryFormState extends State<_EntryForm> {
       setState(() => _nameInvalid = true);
       _fail('Nama wajib diisi.');
       focus = _nameFocus;
-    } else if (_mode != EntryMode.open && _parsedAmount() <= 0) {
+    } else if (_mode != EntryMode.open &&
+        parseAmountInput(_amount.text, _currency) <= 0) {
       setState(() => _amountInvalid = true);
       _fail('Nominal wajib diisi, atau pilih jenis Terbuka.');
       focus = _amountFocus;
@@ -375,7 +371,9 @@ class _EntryFormState extends State<_EntryForm> {
 
     final effectiveExec = _mode == EntryMode.fixed ? _exec : Exec.manual;
     final effectiveRepeat = _tenorActive ? true : _repeat;
-    final amount = _mode == EntryMode.open ? 0.0 : _parsedAmount();
+    final amount = _mode == EntryMode.open
+        ? 0.0
+        : parseAmountInput(_amount.text, _currency);
     widget.saving.value = true;
     try {
       final entry = widget.entry;
@@ -428,16 +426,6 @@ class _EntryFormState extends State<_EntryForm> {
     } finally {
       widget.saving.value = false;
     }
-  }
-
-  /// Nominal mentah dari input: IDR dibuang pemisah ribuannya, USD memakai
-  /// koma sebagai desimal.
-  double _parsedAmount() {
-    final raw = _amount.text.trim();
-    if (raw.isEmpty) return 0;
-    return _currency == Currency.idr
-        ? (double.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
-        : (double.tryParse(raw.replaceAll(',', '.')) ?? 0);
   }
 
   @override
@@ -617,7 +605,7 @@ class _EntryFormState extends State<_EntryForm> {
           ),
           const SizedBox(height: 6),
           if (_mode != EntryMode.open)
-            _MoneyField(
+            MoneyField(
               controller: _amount,
               focusNode: _amountFocus,
               currency: _currency,
@@ -633,7 +621,7 @@ class _EntryFormState extends State<_EntryForm> {
               builder: (context) {
                 final rate =
                     Get.find<AuthController>().user.value?.usdRate ?? 0;
-                final parsed = _parsedAmount();
+                final parsed = parseAmountInput(_amount.text, _currency);
                 if (rate <= 0 || parsed <= 0) return const SizedBox.shrink();
                 return Text(
                   'Setara ${formatAmount(parsed * rate, 'IDR')} '
@@ -974,164 +962,6 @@ class _EntryFormState extends State<_EntryForm> {
       if (_notes.text.trim().isNotEmpty) 'Ada catatan',
     ];
     return parts.join(', ');
-  }
-}
-
-/// Format angka dengan pemisah ribuan saat diketik, maksimal 12 digit.
-class _ThousandsFormatter extends TextInputFormatter {
-  final NumberFormat _format = NumberFormat.decimalPattern('id_ID');
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      return newValue.copyWith(text: '');
-    }
-    final capped = digits.length > 12 ? digits.substring(0, 12) : digits;
-    final formatted = _format.format(int.parse(capped));
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-    );
-  }
-}
-
-/// Input nominal besar ala prototipe: simbol kiri, angka 24px tebal.
-class _MoneyField extends StatefulWidget {
-  const _MoneyField({
-    required this.controller,
-    required this.focusNode,
-    required this.currency,
-    required this.hasError,
-    required this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final Currency currency;
-  final bool hasError;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_MoneyField> createState() => _MoneyFieldState();
-}
-
-class _MoneyFieldState extends State<_MoneyField> {
-  bool _focused = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.focusNode.addListener(_onFocusChange);
-  }
-
-  void _onFocusChange() {
-    if (_focused != widget.focusNode.hasFocus) {
-      setState(() => _focused = widget.focusNode.hasFocus);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.focusNode.removeListener(_onFocusChange);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = theme.brightness == Brightness.dark
-        ? AppColors.dark
-        : AppColors.light;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: widget.hasError
-              ? palette.danger.withValues(alpha: 0.7)
-              : _focused
-              ? palette.primary.withValues(alpha: 0.6)
-              : palette.line,
-        ),
-        color: palette.base,
-        boxShadow: widget.hasError
-            ? [
-                BoxShadow(
-                  color: palette.danger.withValues(alpha: 0.12),
-                  spreadRadius: 3,
-                ),
-              ]
-            : _focused
-            ? [
-                BoxShadow(
-                  color: palette.primary.withValues(alpha: 0.15),
-                  spreadRadius: 3,
-                ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: Text(
-              widget.currency == Currency.idr ? 'Rp' : r'$',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: palette.sub,
-              ),
-            ),
-          ),
-          Expanded(
-            child: TextField(
-              controller: widget.controller,
-              focusNode: widget.focusNode,
-              onChanged: widget.onChanged,
-              keyboardType: widget.currency == Currency.idr
-                  ? TextInputType.number
-                  : const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                widget.currency == Currency.idr
-                    ? _ThousandsFormatter()
-                    : TextInputFormatter.withFunction((oldValue, newValue) {
-                        final valid = RegExp(r'^\d{0,9}(?:[.,]\d{0,2})?$')
-                            .hasMatch(newValue.text);
-                        return valid ? newValue : oldValue;
-                      }),
-              ],
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: palette.ink,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              decoration: InputDecoration(
-                hintText: '0',
-                hintStyle: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: palette.sub.withValues(alpha: 0.4),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 12,
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
