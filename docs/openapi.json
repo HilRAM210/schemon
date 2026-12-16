@@ -1374,7 +1374,7 @@
             "description": "Nama panggilan untuk sapaan di Beranda"
           },
           "theme": { "type": "string", "enum": ["light", "dark", "system"] },
-          "usdRate": { "type": "number", "description": "Kurs Rupiah per $1 (untuk konversi total)" },
+          "usdRate": { "type": "number", "description": "Kurs Rupiah per $1 — READ-ONLY, diperbarui otomatis setiap hari oleh server dari sumber kurs publik (tanpa input user)" },
           "defaultRem": {
             "type": "array",
             "items": { "type": "integer", "minimum": 0, "maximum": 7 },
@@ -1387,11 +1387,16 @@
       },
       "UserStats": {
         "type": "object",
-        "required": ["activeSchedules", "types", "history"],
+        "required": ["activeSchedules", "types", "history", "usdRateUpdatedAt"],
         "properties": {
           "activeSchedules": { "type": "integer", "description": "Jumlah jadwal yang belum selesai" },
           "types": { "type": "integer", "description": "Jumlah tipe jadwal" },
-          "history": { "type": "integer", "description": "Jumlah catatan riwayat pembayaran" }
+          "history": { "type": "integer", "description": "Jumlah catatan riwayat pembayaran" },
+          "usdRateUpdatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu terakhir kurs USD/IDR diperbarui otomatis oleh server"
+          }
         }
       },
       "AuthResult": {
@@ -1437,14 +1442,14 @@
         "properties": {
           "nickname": { "type": ["string", "null"], "maxLength": 30, "description": "Kosongkan (\"\") untuk menghapus" },
           "theme": { "type": "string", "enum": ["light", "dark", "system"] },
-          "usdRate": { "type": "number", "exclusiveMinimum": 0 },
           "defaultRem": {
             "type": "array",
             "items": { "type": "integer" },
             "description": "Akan dinormalisasi: clamp H-0..H-7, dedup, urut menurun"
           },
           "tz": { "type": "string", "description": "Timezone IANA valid" }
-        }
+        },
+        "description": "Kurs USD tidak dapat diubah user (full auto). Field `usdRate` yang dikirim akan diabaikan."
       },
       "DeleteAccountRequest": {
         "type": "object",
