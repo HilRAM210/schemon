@@ -1,19 +1,26 @@
+/// Shell utama: header global, konten tab, dan bottom nav dengan FAB di
+/// tengah bar sesuai prototipe (tanpa notch).
+library;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/entries_controller.dart';
-import '../../models/enums.dart';
+import '../../controllers/types_controller.dart';
 import '../../utils/date_helper.dart';
 import '../entries/entries_page.dart';
+import '../entries/entry_detail_sheet.dart';
 import '../entries/entry_form_sheet.dart';
 import '../home/home_page.dart';
 import '../types/types_page.dart';
-import '../widgets/amount_text.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_header.dart';
+import '../widgets/entry_card.dart';
+import '../widgets/pressable.dart';
+import '../widgets/section_header.dart';
 import '../widgets/state_view.dart';
-
-import '../widgets/type_icon.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -24,66 +31,170 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
+  late final EntriesController _entries = Get.find<EntriesController>();
+  late final TypesController _types = Get.find<TypesController>();
+  late final List<Widget> _pages = [
+    _DashboardTab(onOpenSchedules: () => _select(1)),
+    const EntriesPage(),
+    const TypesPage(),
+    const HomePage(),
+  ];
 
   Future<void> _createEntry() async {
-    await showEntryFormSheet(
-      context,
-      controller: Get.find<EntriesController>(),
-    );
+    await showEntryFormSheet(context, controller: _entries);
   }
 
   void _select(int index) => setState(() => _selectedIndex = index);
 
+  /// Tombol perbarui di header memuat ulang tab yang sedang aktif.
+  void _refreshActive() {
+    switch (_selectedIndex) {
+      case 0:
+        _entries.loadDashboard();
+      case 1:
+        _entries.load();
+      case 2:
+        _types.load();
+      default:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      _DashboardTab(onOpenSchedules: () => _select(1)),
-      const EntriesPage(),
-      const TypesPage(),
-      const HomePage(),
-    ];
     return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: pages),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _createEntry,
-        tooltip: 'Tambah jadwal',
-        child: const Icon(Icons.add),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Obx(
+              () => AppHeader(
+                onRefresh: _refreshActive,
+                badgeCount: _entries.attentionCount.value,
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: [
+                  // TickerMode mematikan animasi tab yang tidak terlihat
+                  // (mis. titik berdenyut status Terlambat) agar tidak
+                  // memproses frame percuma.
+                  for (var i = 0; i < _pages.length; i++)
+                    TickerMode(enabled: i == _selectedIndex, child: _pages[i]),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 7,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              _NavItem(
-                icon: Icons.space_dashboard_outlined,
-                label: 'Beranda',
-                selected: _selectedIndex == 0,
-                onTap: () => _select(0),
+      bottomNavigationBar: _BottomBar(
+        selectedIndex: _selectedIndex,
+        onSelect: _select,
+        onFab: _createEntry,
+      ),
+    );
+  }
+}
+
+/// Bottom nav ala prototipe: bar polos 66px dengan FAB 52px tepat di tengah,
+/// indikator batang di atas tab aktif.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onFab,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onFab;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(top: BorderSide(color: palette.line)),
+      ),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewPadding.bottom,
+      ),
+      child: SizedBox(
+        height: 66,
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                _NavItem(
+                  icon: Icons.dashboard_outlined,
+                  label: 'Beranda',
+                  selected: selectedIndex == 0,
+                  onTap: () => onSelect(0),
+                ),
+                _NavItem(
+                  icon: Icons.receipt_long,
+                  label: 'Jadwal',
+                  selected: selectedIndex == 1,
+                  onTap: () => onSelect(1),
+                ),
+                // Slot tengah kosong untuk FAB.
+                const Spacer(),
+                _NavItem(
+                  icon: Icons.widgets_outlined,
+                  label: 'Tipe',
+                  selected: selectedIndex == 2,
+                  onTap: () => onSelect(2),
+                ),
+                _NavItem(
+                  icon: Icons.settings_outlined,
+                  label: 'Pengaturan',
+                  selected: selectedIndex == 3,
+                  onTap: () => onSelect(3),
+                ),
+              ],
+            ),
+            Positioned(
+              top: 7,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Semantics(
+                  button: true,
+                  label: 'Tambah jadwal',
+                  child: Tooltip(
+                    message: 'Tambah jadwal',
+                    child: Material(
+                      color: palette.primary,
+                      shape: const CircleBorder(),
+                      shadowColor: palette.primary.withValues(alpha: 0.3),
+                      elevation: 6,
+                      child: InkWell(
+                        onTap: onFab,
+                        customBorder: const CircleBorder(),
+                        child: SizedBox(
+                          width: 52,
+                          height: 52,
+                          child: Icon(
+                            Icons.add,
+                            size: 26,
+                            color: theme.brightness == Brightness.dark
+                                ? palette.base
+                                : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              _NavItem(
-                icon: Icons.receipt_long_outlined,
-                label: 'Jadwal',
-                selected: _selectedIndex == 1,
-                onTap: () => _select(1),
-              ),
-              const SizedBox(width: 64),
-              _NavItem(
-                icon: Icons.widgets_outlined,
-                label: 'Tipe',
-                selected: _selectedIndex == 2,
-                onTap: () => _select(2),
-              ),
-              _NavItem(
-                icon: Icons.settings_outlined,
-                label: 'Pengaturan',
-                selected: _selectedIndex == 3,
-                onTap: () => _select(3),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -105,27 +216,62 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
+    final color = selected ? palette.primary : palette.sub;
+
     return Expanded(
-      child: InkWell(
+      child: Pressable(
+        scale: 0.94,
+        opacity: 1,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
         child: SizedBox(
-          height: 64,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          height: 66,
+          child: Stack(
             children: [
-              Icon(icon, color: color, size: 22),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: color,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              // Indikator batang di tepi atas bar saat tab aktif.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 250),
+                    opacity: selected ? 1 : 0,
+                    child: Container(
+                      width: 26,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: palette.primary,
+                        borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, color: color, size: 22),
+                    const SizedBox(height: 3),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        color: color,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -145,57 +291,35 @@ class _DashboardTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final entries = Get.find<EntriesController>();
     final auth = Get.find<AuthController>();
+    final theme = Theme.of(context);
+
     return SafeArea(
+      top: false,
       child: RefreshIndicator(
-        onRefresh: entries.load,
+        onRefresh: entries.loadDashboard,
         child: Obx(() {
-          final name = auth.user.value?.nickname?.isNotEmpty == true
-              ? auth.user.value!.nickname!
-              : auth.user.value?.name ?? 'di Schemon';
-          final items = entries.entries.take(5).toList();
+          final user = auth.user.value;
+          final name = (user?.nickname?.isNotEmpty ?? false)
+              ? user!.nickname!
+              : (user?.name ?? 'di Schemon');
+          final items = entries.dashboardItems;
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.event_note_rounded,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Schemon',
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: entries.load,
-                    tooltip: 'Perbarui',
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
               Text(
-                greeting(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                '${greeting()}, $name',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
                 ),
               ),
+              const SizedBox(height: 2),
               Text(
-                name,
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                formatLongDate(DateTime.now()),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 18),
               Card(
@@ -207,13 +331,14 @@ class _DashboardTab extends StatelessWidget {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.12),
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.12,
+                          ),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Icon(
                           Icons.event_available_outlined,
-                          color: Theme.of(context).colorScheme.primary,
+                          color: theme.colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -222,19 +347,17 @@ class _DashboardTab extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${entries.total} jadwal aktif',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800),
+                              '${entries.dashboardTotal.value} jadwal aktif',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Pantau tagihan, langganan, cicilan, dan pemasukan.',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
+                              'Diurutkan dari yang paling dekat jatuh temponya.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -243,32 +366,14 @@ class _DashboardTab extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Jadwal terdekat',
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onOpenSchedules,
-                    child: const Text('Lihat semua'),
-                  ),
-                ],
+              const SizedBox(height: 12),
+              SectionHeader(
+                title: 'Jadwal Terdekat',
+                actionLabel: 'Lihat semua',
+                onAction: onOpenSchedules,
               ),
-              if (entries.isLoading.value && items.isEmpty)
+              if (entries.isDashboardLoading.value && items.isEmpty)
                 SizedBox(height: 160, child: StateView.loading())
-              else if (entries.errorMessage.value != null && items.isEmpty)
-                SizedBox(
-                  height: 200,
-                  child: StateView.error(
-                    entries.errorMessage.value!,
-                    onRetry: entries.load,
-                  ),
-                )
               else if (items.isEmpty)
                 Card(
                   child: Padding(
@@ -278,48 +383,42 @@ class _DashboardTab extends StatelessWidget {
                         Icon(
                           Icons.event_note_outlined,
                           size: 38,
-                          color: Theme.of(context).colorScheme.outline,
+                          color: theme.colorScheme.outline,
                         ),
                         const SizedBox(height: 8),
                         const Text('Mulai dari satu jadwal'),
                         const SizedBox(height: 4),
                         Text(
-                          'Tekan tombol + untuk mencatat jadwal pertamamu.',
+                          'Catat tagihan, cicilan, atau gajimu. Schemon yang '
+                          'akan mengingatkan.',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AppButton(
+                          label: 'Tambah jadwal',
+                          onPressed: () =>
+                              showEntryFormSheet(context, controller: entries),
                         ),
                       ],
                     ),
                   ),
                 )
               else
-                for (final entry in items)
-                  Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      leading: TypeIcon.fromSummary(entry.type, size: 42),
-                      title: Text(
-                        entry.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                for (final (index, entry) in items.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: EntryCard(
+                      entry: entry,
+                      index: index,
+                      flash: entries.flashEntryId.value == entry.id,
+                      onTap: () => showEntryDetailSheet(
+                        context,
+                        controller: entries,
+                        entry: entry,
                       ),
-                      subtitle: Text(
-                        '${entry.type.name} / ${formatShortDate(entry.dueDate)}',
-                      ),
-                      trailing: entry.mode == EntryMode.open
-                          ? const Text('Terbuka')
-                          : AmountText(
-                              amount: entry.amount,
-                              currency: entry.currency,
-                              direction: entry.direction,
-                              signed: false,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
                     ),
                   ),
             ],

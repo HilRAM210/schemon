@@ -7,6 +7,7 @@ import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/entries_controller.dart';
 import '../../controllers/types_controller.dart';
+import '../../services/dashboard_service.dart';
 import '../../services/entries_service.dart';
 import '../../services/types_service.dart';
 
@@ -37,7 +38,15 @@ class AppPages {
         if (!Get.isRegistered<TypesService>()) {
           Get.put<TypesService>(TypesService(Get.find()), permanent: true);
         }
-        Get.put<EntriesController>(EntriesController(Get.find(), Get.find()));
+        if (!Get.isRegistered<DashboardService>()) {
+          Get.put<DashboardService>(
+            DashboardService(Get.find()),
+            permanent: true,
+          );
+        }
+        Get.put<EntriesController>(
+          EntriesController(Get.find(), Get.find(), Get.find()),
+        );
         Get.put<TypesController>(TypesController(Get.find()));
         Get.put<HomeController>(HomeController(Get.find()));
       }),
