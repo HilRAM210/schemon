@@ -70,10 +70,13 @@ class ApiClient {
       final details = error['details'];
       return ApiException(
         code: error['code']?.toString() ?? 'UNKNOWN',
-        message: error['message']?.toString() ?? 'Terjadi kesalahan. Coba lagi.',
+        message:
+            error['message']?.toString() ?? 'Terjadi kesalahan. Coba lagi.',
         details: details is List
             ? details
-                  .map((d) => ApiErrorDetail.fromJson(d as Map<String, dynamic>))
+                  .map(
+                    (d) => ApiErrorDetail.fromJson(d as Map<String, dynamic>),
+                  )
                   .toList()
             : null,
         statusCode: e.response?.statusCode,

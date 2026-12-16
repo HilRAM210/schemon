@@ -35,10 +35,7 @@ class EntriesService {
 
   Future<PagedResult<Entry>> fetchAll(EntryFilter filter) async {
     final data = await _api.get('/v1/entries', query: filter.toQuery());
-    return PagedResult.fromJson(
-      data as Map<String, dynamic>,
-      Entry.fromJson,
-    );
+    return PagedResult.fromJson(data as Map<String, dynamic>, Entry.fromJson);
   }
 
   Future<Entry> create(EntryInput input) async {

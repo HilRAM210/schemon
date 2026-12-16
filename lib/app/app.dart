@@ -40,10 +40,7 @@ class InitialBinding extends Bindings {
   void dependencies() {
     Get.put<TokenStorage>(TokenStorage(), permanent: true);
     Get.put<ApiClient>(ApiClient(Get.find()), permanent: true);
-    Get.put<AuthService>(
-      AuthService(Get.find(), Get.find()),
-      permanent: true,
-    );
+    Get.put<AuthService>(AuthService(Get.find(), Get.find()), permanent: true);
     Get.put<UserService>(UserService(Get.find()), permanent: true);
     Get.put<NotificationService>(
       NotificationService(Get.find()),

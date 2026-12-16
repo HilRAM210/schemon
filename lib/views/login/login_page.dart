@@ -24,7 +24,9 @@ class LoginPage extends StatelessWidget {
         Get.offAllNamed(AppRoutes.home);
       } else {
         messenger.showSnackBar(
-          SnackBar(content: Text(auth.errorMessage ?? 'Login gagal. Coba lagi.')),
+          SnackBar(
+            content: Text(auth.errorMessage ?? 'Login gagal. Coba lagi.'),
+          ),
         );
       }
     }

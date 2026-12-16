@@ -25,11 +25,9 @@ class TokenStorage {
     await _storage.write(key: _kRefreshToken, value: refreshToken);
   }
 
-  Future<String?> readAccessToken() =>
-      _storage.read(key: _kAccessToken);
+  Future<String?> readAccessToken() => _storage.read(key: _kAccessToken);
 
-  Future<String?> readRefreshToken() =>
-      _storage.read(key: _kRefreshToken);
+  Future<String?> readRefreshToken() => _storage.read(key: _kRefreshToken);
 
   Future<void> saveUser(User user) =>
       _storage.write(key: _kUser, value: jsonEncode(user.toJson()));

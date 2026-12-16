@@ -59,9 +59,7 @@ class AuthService {
 
   Future<User> fetchMe() async {
     final data = await _api.get('/v1/auth/me');
-    final user = User.fromJson(
-      (data as Map)['user'] as Map<String, dynamic>,
-    );
+    final user = User.fromJson((data as Map)['user'] as Map<String, dynamic>);
     await _tokenStorage.saveUser(user);
     return user;
   }
@@ -70,7 +68,10 @@ class AuthService {
     final refreshToken = await _tokenStorage.readRefreshToken();
     try {
       if (refreshToken != null) {
-        await _api.post('/v1/auth/logout', body: {'refreshToken': refreshToken});
+        await _api.post(
+          '/v1/auth/logout',
+          body: {'refreshToken': refreshToken},
+        );
       }
     } on ApiException {
       // Dari sisi client logout selalu dianggap berhasil.
