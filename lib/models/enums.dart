@@ -22,10 +22,8 @@ enum EntryMode {
   final String wire;
   const EntryMode(this.wire);
 
-  static EntryMode fromWire(String? value) => values.firstWhere(
-    (e) => e.wire == value,
-    orElse: () => EntryMode.fixed,
-  );
+  static EntryMode fromWire(String? value) =>
+      values.firstWhere((e) => e.wire == value, orElse: () => EntryMode.fixed);
 }
 
 enum ScheduleUnit {
@@ -105,10 +103,8 @@ enum ThemePref {
   final String wire;
   const ThemePref(this.wire);
 
-  static ThemePref fromWire(String? value) => values.firstWhere(
-    (e) => e.wire == value,
-    orElse: () => ThemePref.system,
-  );
+  static ThemePref fromWire(String? value) =>
+      values.firstWhere((e) => e.wire == value, orElse: () => ThemePref.system);
 }
 
 enum TypeColor {

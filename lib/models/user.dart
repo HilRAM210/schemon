@@ -63,17 +63,22 @@ class UserStats {
     required this.activeSchedules,
     required this.types,
     required this.history,
+    required this.usdRateUpdatedAt,
   });
 
   final int activeSchedules;
   final int types;
   final int history;
 
+  /// Waktu terakhir server memperbarui kurs USD (read-only untuk user).
+  final DateTime? usdRateUpdatedAt;
+
   factory UserStats.fromJson(Map<String, dynamic> json) {
     return UserStats(
       activeSchedules: asInt(json['activeSchedules']),
       types: asInt(json['types']),
       history: asInt(json['history']),
+      usdRateUpdatedAt: asDateOrNull(json['usdRateUpdatedAt']),
     );
   }
 
@@ -81,5 +86,6 @@ class UserStats {
     'activeSchedules': activeSchedules,
     'types': types,
     'history': history,
+    'usdRateUpdatedAt': usdRateUpdatedAt?.toIso8601String(),
   };
 }

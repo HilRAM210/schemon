@@ -37,7 +37,9 @@ class Backup {
       entries: (json['entries'] as List)
           .map((e) => BackupEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
-      settings: BackupSettings.fromJson(json['settings'] as Map<String, dynamic>),
+      settings: BackupSettings.fromJson(
+        json['settings'] as Map<String, dynamic>,
+      ),
     );
   }
 

@@ -31,7 +31,9 @@ class ActionResult {
   factory ActionResult.fromJson(Map<String, dynamic> json) {
     return ActionResult(
       entry: Entry.fromJson(json['entry'] as Map<String, dynamic>),
-      historyIds: (json['historyIds'] as List).map((e) => e.toString()).toList(),
+      historyIds: (json['historyIds'] as List)
+          .map((e) => e.toString())
+          .toList(),
       message: asString(json['message']),
       done: asBool(json['done']),
       undone: asBool(json['undone']),

@@ -153,7 +153,8 @@ class EntryInput {
   };
 }
 
-/// `PATCH /v1/entries/{id}`. Semua field opsional.
+/// `PATCH /v1/entries/{id}`. Semua field opsional; field yang tidak diisi
+/// dibiarkan apa adanya di server.
 class EntryUpdate {
   const EntryUpdate({
     this.typeId,
@@ -169,6 +170,7 @@ class EntryUpdate {
     this.tenorTotal,
     this.rem,
     this.notes,
+    this.clearTenorTotal = false,
   });
 
   final String? typeId;
@@ -185,6 +187,10 @@ class EntryUpdate {
   final List<int>? rem;
   final String? notes;
 
+  /// Kirim `tenorTotal: null` untuk menghapus tenor jadwal. Tanpa flag ini
+  /// field null tidak dikirim, jadi tenor lama tetap tersimpan di server.
+  final bool clearTenorTotal;
+
   Map<String, dynamic> toJson() => {
     if (typeId != null) 'typeId': typeId,
     if (name != null) 'name': name,
@@ -196,32 +202,28 @@ class EntryUpdate {
     if (repeat != null) 'repeat': repeat,
     if (unit != null) 'unit': unit!.wire,
     if (every != null) 'every': every,
-    if (tenorTotal != null) 'tenorTotal': tenorTotal,
+    if (clearTenorTotal)
+      'tenorTotal': null
+    else if (tenorTotal != null)
+      'tenorTotal': tenorTotal,
     if (rem != null) 'rem': rem,
     if (notes != null) 'notes': notes,
   };
 }
 
 /// `PATCH /v1/me`. `nickname` bernilai `''` berarti menghapus nama panggilan.
+/// Kurs USD bersifat read-only dan tidak dapat diubah user.
 class UpdateMeRequest {
-  const UpdateMeRequest({
-    this.nickname,
-    this.theme,
-    this.usdRate,
-    this.defaultRem,
-    this.tz,
-  });
+  const UpdateMeRequest({this.nickname, this.theme, this.defaultRem, this.tz});
 
   final String? nickname;
   final ThemePref? theme;
-  final double? usdRate;
   final List<int>? defaultRem;
   final String? tz;
 
   Map<String, dynamic> toJson() => {
     if (nickname != null) 'nickname': nickname,
     if (theme != null) 'theme': theme!.wire,
-    if (usdRate != null) 'usdRate': usdRate,
     if (defaultRem != null) 'defaultRem': defaultRem,
     if (tz != null) 'tz': tz,
   };
@@ -260,10 +262,7 @@ class ImportRequest {
   /// `'replace'` menimpa semua data, `'merge'` menggabungkan.
   final String mode;
 
-  Map<String, dynamic> toJson() => {
-    'mode': mode,
-    'payload': payload.toJson(),
-  };
+  Map<String, dynamic> toJson() => {'mode': mode, 'payload': payload.toJson()};
 }
 
 /// Hasil `POST /v1/data/import`.

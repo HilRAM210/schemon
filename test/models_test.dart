@@ -77,6 +77,36 @@ void main() {
     });
   });
 
+  group('UserStats', () {
+    final json = <String, dynamic>{
+      'activeSchedules': 12,
+      'types': 4,
+      'history': 30,
+      'usdRateUpdatedAt': '2026-12-16T00:05:00.000Z',
+    };
+
+    test('fromJson membaca statistik dan waktu kurs', () {
+      final stats = UserStats.fromJson(json);
+      expect(stats.activeSchedules, 12);
+      expect(stats.usdRateUpdatedAt, DateTime.utc(2026, 12, 16, 0, 5));
+    });
+
+    test('toJson roundtrip identik termasuk usdRateUpdatedAt null', () {
+      final stats = UserStats.fromJson(json);
+      expect(normalized(stats.toJson()), normalized(json));
+
+      final withoutTime = UserStats.fromJson({
+        ...json,
+        'usdRateUpdatedAt': null,
+      });
+      expect(withoutTime.usdRateUpdatedAt, isNull);
+      expect(
+        normalized(withoutTime.toJson()),
+        normalized({...json, 'usdRateUpdatedAt': null}),
+      );
+    });
+  });
+
   group('Entry', () {
     final json = <String, dynamic>{
       'id': 'e-1',

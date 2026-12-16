@@ -81,4 +81,17 @@ void main() {
       'hint': 'Gaji bulanan',
     });
   });
+
+  test('EntryUpdate mengirim tenorTotal null saat clearTenorTotal', () {
+    const update = EntryUpdate(name: 'Cicilan', clearTenorTotal: true);
+    expect(update.toJson(), {'name': 'Cicilan', 'tenorTotal': null});
+  });
+
+  test('EntryUpdate menyembunyikan tenorTotal bila tidak diisi', () {
+    const update = EntryUpdate(name: 'Cicilan');
+    expect(update.toJson().containsKey('tenorTotal'), isFalse);
+
+    const withTenor = EntryUpdate(tenorTotal: 12);
+    expect(withTenor.toJson(), {'tenorTotal': 12});
+  });
 }
