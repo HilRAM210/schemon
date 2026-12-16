@@ -26,6 +26,8 @@ class TypesController extends GetxController {
       types.assignAll(await _service.fetchAll());
     } on ApiException catch (error) {
       errorMessage.value = error.message;
+    } catch (_) {
+      errorMessage.value = 'Terjadi kesalahan. Coba lagi.';
     } finally {
       isLoading.value = false;
     }
