@@ -16,13 +16,12 @@ void showAppToast(
     ..showSnackBar(
       SnackBar(
         content: Text(message),
-        duration: long ? const Duration(seconds: 6) : const Duration(seconds: 3),
+        duration: long
+            ? const Duration(seconds: 6)
+            : const Duration(seconds: 3),
         action: actionLabel == null
             ? null
-            : SnackBarAction(
-                label: actionLabel,
-                onPressed: onAction ?? () {},
-              ),
+            : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
       ),
     );
 }

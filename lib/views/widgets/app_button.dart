@@ -31,7 +31,11 @@ class AppButton extends StatelessWidget {
     final palette = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final (Color background, Color foreground, BorderSide side) = switch (variant) {
+    final (
+      Color background,
+      Color foreground,
+      BorderSide side,
+    ) = switch (variant) {
       AppButtonVariant.primary => (
         palette.primary,
         isDark ? palette.onPrimary : Colors.white,
@@ -63,15 +67,15 @@ class AppButton extends StatelessWidget {
         ? SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: foreground,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
+              if (icon != null) ...[
+                Icon(icon, size: 18),
+                const SizedBox(width: 8),
+              ],
               Text(label),
             ],
           );

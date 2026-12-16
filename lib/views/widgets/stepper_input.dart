@@ -1,7 +1,11 @@
-/// Stepper angka dengan tombol plus/minus, dipakai untuk tenor dan interval.
+/// Stepper angka ala prototipe (.stepper): kotak berisi tombol kurang/tambah
+/// berikon chevron dengan nilai 44px di tengah, dipakai untuk tenor dan
+/// interval.
 library;
 
 import 'package:flutter/material.dart';
+
+import '../../app/theme/app_colors.dart';
 
 class StepperInput extends StatelessWidget {
   const StepperInput({
@@ -22,45 +26,69 @@ class StepperInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
 
     Widget button(IconData icon, VoidCallback? onPressed) {
-      return SizedBox(
-        width: 32,
-        height: 32,
-        child: IconButton(
-          onPressed: onPressed,
-          padding: EdgeInsets.zero,
-          iconSize: 18,
-          icon: Icon(icon),
-          style: IconButton.styleFrom(
-            backgroundColor: theme.colorScheme.surfaceContainerHighest
-                .withValues(alpha: 0.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(9),
-            ),
+      return InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(9),
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Icon(
+            icon,
+            size: 16,
+            color: onPressed == null
+                ? palette.sub.withValues(alpha: 0.4)
+                : palette.sub,
           ),
         ),
       );
     }
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         if (label != null) ...[
-          Expanded(child: Text(label!, style: theme.textTheme.bodyMedium)),
-          const SizedBox(width: 12),
+          Text(label!, style: theme.textTheme.bodyMedium),
+          const SizedBox(width: 10),
         ],
-        button(Icons.remove, value > min ? () => onChanged(value - 1) : null),
-        SizedBox(
-          width: 44,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: palette.base,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: palette.line),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              button(
+                Icons.chevron_left,
+                value > min ? () => onChanged(value - 1) : null,
+              ),
+              SizedBox(
+                width: 44,
+                child: Text(
+                  '$value',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              button(
+                Icons.chevron_right,
+                value < max ? () => onChanged(value + 1) : null,
+              ),
+            ],
           ),
         ),
-        button(Icons.add, value < max ? () => onChanged(value + 1) : null),
       ],
     );
   }

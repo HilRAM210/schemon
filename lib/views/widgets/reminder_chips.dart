@@ -1,9 +1,10 @@
-/// Pilihan pengingat H-0 sampai H-7 (multi-select, urut menurun).
+/// Pilihan pengingat H-0 sampai H-7 dalam grid 4 kolom ala prototipe.
+/// Nilai yang melebihi batas interval tampil redup dan tidak bisa dipilih.
 library;
 
 import 'package:flutter/material.dart';
 
-import '../../utils/date_helper.dart';
+import '../../app/theme/app_colors.dart';
 
 class ReminderChips extends StatelessWidget {
   const ReminderChips({
@@ -22,32 +23,77 @@ class ReminderChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final days = [for (var d = 0; d <= max; d++) d];
-
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    return GridView.count(
+      crossAxisCount: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      mainAxisExtent: 36,
       children: [
-        for (final day in days.reversed)
-          ChoiceChip(
-            label: Text('H-$day'),
+        for (var day = 0; day <= 7; day++)
+          _RemChip(
+            day: day,
             selected: selected.contains(day),
-            showCheckmark: false,
-            onSelected: (isSelected) {
+            enabled: day <= max,
+            onTap: () {
               final next = List<int>.from(selected);
-              isSelected ? next.add(day) : next.remove(day);
-              onChanged(clampRem(next, max));
+              next.contains(day) ? next.remove(day) : next.add(day);
+              next.sort((a, b) => b.compareTo(a));
+              onChanged(next);
             },
-            selectedColor: theme.colorScheme.primary.withValues(alpha: 0.14),
-            labelStyle: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: selected.contains(day)
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
           ),
       ],
+    );
+  }
+}
+
+class _RemChip extends StatelessWidget {
+  const _RemChip({
+    required this.day,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final int day;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.3,
+      child: GestureDetector(
+        onTap: enabled ? onTap : null,
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? palette.primarySoft : null,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? palette.primary.withValues(alpha: 0.55)
+                  : palette.line,
+            ),
+          ),
+          child: Text(
+            'H-$day',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: selected ? palette.primary : palette.sub,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

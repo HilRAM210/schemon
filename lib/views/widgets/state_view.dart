@@ -6,24 +6,18 @@ import 'package:flutter/material.dart';
 class StateView extends StatelessWidget {
   const StateView._({super.key, this.icon, required this.message, this.action});
 
-  factory StateView.loading({Key? key}) => StateView._(
-    key: key,
-    icon: null,
-    message: 'Memuat...',
-  );
+  factory StateView.loading({Key? key}) =>
+      StateView._(key: key, icon: null, message: 'Memuat...');
 
-  factory StateView.error(
-    String message, {
-    Key? key,
-    VoidCallback? onRetry,
-  }) => StateView._(
-    key: key,
-    icon: Icons.error_outline,
-    message: message,
-    action: onRetry == null
-        ? null
-        : TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
-  );
+  factory StateView.error(String message, {Key? key, VoidCallback? onRetry}) =>
+      StateView._(
+        key: key,
+        icon: Icons.error_outline,
+        message: message,
+        action: onRetry == null
+            ? null
+            : TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+      );
 
   factory StateView.empty(
     String message, {

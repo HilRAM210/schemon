@@ -46,12 +46,12 @@ class TypeIcon extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(size * 0.28),
+        borderRadius: BorderRadius.circular(size >= 36 ? 12 : 8),
       ),
       child: Icon(
         iconFromWire(icon),
         color: tint,
-        size: size * 0.5,
+        size: size >= 44 ? 22 : (size >= 36 ? 20 : 18),
       ),
     );
   }

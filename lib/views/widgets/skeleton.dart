@@ -12,8 +12,8 @@ Color _baseColor(BuildContext context) =>
 
 Color _highlightColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF475569)
-        : const Color(0xFFF1F5F9);
+    ? const Color(0xFF475569)
+    : const Color(0xFFF1F5F9);
 
 /// Efek sapuan cahaya (shimmer) untuk semua placeholder loading.
 ///
@@ -81,12 +81,7 @@ class _SkeletonState extends State<Skeleton>
 
 /// Kotak skeleton dengan radius bebas.
 class SkeletonBox extends StatelessWidget {
-  const SkeletonBox({
-    super.key,
-    this.width,
-    this.height = 12,
-    this.radius = 8,
-  });
+  const SkeletonBox({super.key, this.width, this.height = 12, this.radius = 8});
 
   final double? width;
   final double height;
@@ -107,7 +102,12 @@ class SkeletonBox extends StatelessWidget {
 
 /// Baris teks skeleton; [widthFactor] mengatur lebar relatif terhadap induk.
 class SkeletonLine extends StatelessWidget {
-  const SkeletonLine({super.key, this.width, this.widthFactor, this.height = 12});
+  const SkeletonLine({
+    super.key,
+    this.width,
+    this.widthFactor,
+    this.height = 12,
+  });
 
   final double? width;
 

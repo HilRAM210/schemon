@@ -48,7 +48,8 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: palette.surface,
-        elevation: 0,
+        elevation: isDark ? 0 : 2,
+        shadowColor: const Color(0x0F0F172A),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
@@ -62,6 +63,10 @@ class AppTheme {
           horizontal: 12,
           vertical: 11,
         ),
+        hintStyle: TextStyle(
+          color: palette.sub.withValues(alpha: 0.65),
+          fontSize: 15,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: palette.line),
@@ -72,7 +77,10 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: palette.primary, width: 1.4),
+          borderSide: BorderSide(
+            color: palette.primary.withValues(alpha: 0.6),
+            width: 1,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -111,9 +119,7 @@ class AppTheme {
           color: palette.ink,
         ),
         side: BorderSide(color: palette.line),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: palette.primary,
@@ -122,9 +128,7 @@ class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: palette.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }
