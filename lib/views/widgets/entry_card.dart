@@ -116,46 +116,16 @@ class _EntryCardState extends State<EntryCard>
         child: AnimatedBuilder(
           animation: _flash,
           builder: (context, child) {
-            final t = Curves.easeOut.transform(_flash.value);
+            final rawT = _flash.value;
+            final t = rawT.isFinite
+                ? Curves.easeOut.transform(rawT.clamp(0.0, 1.0))
+                : 0.0;
+            // Border dengan warna berbeda per sisi tidak boleh digabung dengan
+            // borderRadius langsung di BoxDecoration (paint-nya gagal diam-
+            // diam di release), jadi pembulatan sudut dipisah lewat ClipRRect.
             return Container(
               decoration: BoxDecoration(
-                color: Color.lerp(
-                  palette.surface,
-                  palette.success.withValues(alpha: 0.22),
-                  t,
-                ),
                 borderRadius: BorderRadius.circular(16),
-                border: Border(
-                  left: BorderSide(
-                    color: Color.lerp(
-                      overdue ? palette.danger : palette.line,
-                      palette.success.withValues(alpha: 0.5),
-                      t,
-                    )!,
-                    width: overdue ? 3 : 1,
-                  ),
-                  top: BorderSide(
-                    color: Color.lerp(
-                      palette.line,
-                      palette.success.withValues(alpha: 0.5),
-                      t,
-                    )!,
-                  ),
-                  right: BorderSide(
-                    color: Color.lerp(
-                      palette.line,
-                      palette.success.withValues(alpha: 0.5),
-                      t,
-                    )!,
-                  ),
-                  bottom: BorderSide(
-                    color: Color.lerp(
-                      palette.line,
-                      palette.success.withValues(alpha: 0.5),
-                      t,
-                    )!,
-                  ),
-                ),
                 boxShadow: theme.brightness == Brightness.dark
                     ? null
                     : const [
@@ -171,7 +141,58 @@ class _EntryCardState extends State<EntryCard>
                         ),
                       ],
               ),
-              child: child,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Color.lerp(
+                      palette.surface,
+                      palette.success.withValues(alpha: 0.22),
+                      t,
+                    ),
+                    border: Border(
+                      left: BorderSide(
+                        color:
+                            Color.lerp(
+                              overdue ? palette.danger : palette.line,
+                              palette.success.withValues(alpha: 0.5),
+                              t,
+                            ) ??
+                            palette.line,
+                        width: overdue ? 3 : 1,
+                      ),
+                      top: BorderSide(
+                        color:
+                            Color.lerp(
+                              palette.line,
+                              palette.success.withValues(alpha: 0.5),
+                              t,
+                            ) ??
+                            palette.line,
+                      ),
+                      right: BorderSide(
+                        color:
+                            Color.lerp(
+                              palette.line,
+                              palette.success.withValues(alpha: 0.5),
+                              t,
+                            ) ??
+                            palette.line,
+                      ),
+                      bottom: BorderSide(
+                        color:
+                            Color.lerp(
+                              palette.line,
+                              palette.success.withValues(alpha: 0.5),
+                              t,
+                            ) ??
+                            palette.line,
+                      ),
+                    ),
+                  ),
+                  child: child,
+                ),
+              ),
             );
           },
           child: Opacity(

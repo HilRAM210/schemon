@@ -21,15 +21,15 @@ import '../widgets/status_chip.dart';
 import '../widgets/type_icon.dart';
 import 'entry_form_sheet.dart';
 
-enum _EntryDetailAction { edit, delete }
-
-/// Buka sheet detail jadwal; hasilnya membuka form edit atau konfirmasi hapus.
+/// Buka sheet detail jadwal. Tombol Edit dan Hapus membuka sheet kedua
+/// **menumpuk di atas** sheet ini: batal/kembali berarti kembali ke detail,
+/// tersimpan/terhapus berarti keduanya tertutup.
 Future<void> showEntryDetailSheet(
   BuildContext context, {
   required EntriesController controller,
   required Entry entry,
-}) async {
-  final action = await showAppBottomSheet<_EntryDetailAction>(
+}) {
+  return showAppBottomSheet<void>(
     context: context,
     title: 'Detail Jadwal',
     builder: (sheetContext) =>
@@ -43,7 +43,7 @@ Future<void> showEntryDetailSheet(
               icon: Icons.delete_outline,
               variant: AppButtonVariant.danger,
               onPressed: () =>
-                  Navigator.pop(sheetContext, _EntryDetailAction.delete),
+                  _deleteEntry(context, sheetContext, controller, entry),
             ),
           ),
           const SizedBox(width: 12),
@@ -51,21 +51,40 @@ Future<void> showEntryDetailSheet(
             child: AppButton(
               label: 'Edit',
               icon: Icons.edit_outlined,
-              onPressed: () =>
-                  Navigator.pop(sheetContext, _EntryDetailAction.edit),
+              onPressed: () => _editEntry(sheetContext, controller, entry),
             ),
           ),
         ],
       ),
     ),
   );
-  if (!context.mounted || action == null) return;
-  if (action == _EntryDetailAction.edit) {
-    await showEntryFormSheet(context, controller: controller, entry: entry);
-    return;
+}
+
+/// Form edit muncul di atas detail; simpan berarti tutup keduanya.
+Future<void> _editEntry(
+  BuildContext sheetContext,
+  EntriesController controller,
+  Entry entry,
+) async {
+  final saved = await showEntryFormSheet(
+    sheetContext,
+    controller: controller,
+    entry: entry,
+  );
+  if (saved && sheetContext.mounted) {
+    Navigator.of(sheetContext).pop();
   }
+}
+
+/// Konfirmasi hapus muncul di atas detail; hapus berarti tutup keduanya.
+Future<void> _deleteEntry(
+  BuildContext rootContext,
+  BuildContext sheetContext,
+  EntriesController controller,
+  Entry entry,
+) async {
   final confirmed = await showAppBottomSheet<bool>(
-    context: context,
+    context: sheetContext,
     title: 'Hapus jadwal ini?',
     subtitle: '“${entry.name}” beserta riwayatnya akan dihapus permanen.',
     builder: (_) => const Text(
@@ -73,13 +92,13 @@ Future<void> showEntryDetailSheet(
       'sebelum menghapus.',
     ),
     footer: Builder(
-      builder: (sheetContext) => Row(
+      builder: (confirmContext) => Row(
         children: [
           Expanded(
             child: AppButton(
               label: 'Batal',
               variant: AppButtonVariant.ghost,
-              onPressed: () => Navigator.pop(sheetContext, false),
+              onPressed: () => Navigator.pop(confirmContext, false),
             ),
           ),
           const SizedBox(width: 12),
@@ -87,22 +106,25 @@ Future<void> showEntryDetailSheet(
             child: AppButton(
               label: 'Hapus',
               variant: AppButtonVariant.dangerSolid,
-              onPressed: () => Navigator.pop(sheetContext, true),
+              onPressed: () => Navigator.pop(confirmContext, true),
             ),
           ),
         ],
       ),
     ),
   );
-  if (confirmed != true || !context.mounted) return;
+  if (confirmed != true) return;
+  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
   try {
     await controller.deleteEntry(entry.id);
-    if (context.mounted) showAppToast(context, 'Jadwal dihapus.');
+    if (rootContext.mounted) showAppToast(rootContext, 'Jadwal dihapus.');
   } on ApiException catch (error) {
-    if (context.mounted) showAppToast(context, error.message, long: true);
+    if (rootContext.mounted) {
+      showAppToast(rootContext, error.message, long: true);
+    }
   } catch (_) {
-    if (context.mounted) {
-      showAppToast(context, 'Jadwal gagal dihapus. Coba lagi.', long: true);
+    if (rootContext.mounted) {
+      showAppToast(rootContext, 'Jadwal gagal dihapus. Coba lagi.', long: true);
     }
   }
 }

@@ -25,6 +25,7 @@ class AppTextField extends StatefulWidget {
     this.readOnly = false,
     this.onTap,
     this.onChanged,
+    this.onSubmitted,
     this.textInputAction,
     this.inputFormatters,
     this.focusNode,
@@ -48,6 +49,7 @@ class AppTextField extends StatefulWidget {
   final bool readOnly;
   final VoidCallback? onTap;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final TextInputAction? textInputAction;
   final List<TextInputFormatter>? inputFormatters;
 
@@ -147,6 +149,7 @@ class _AppTextFieldState extends State<AppTextField> {
             readOnly: widget.readOnly,
             onTap: widget.onTap,
             onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
             textInputAction: widget.textInputAction,
             decoration: InputDecoration(
               hintText: widget.hintText,

@@ -1,25 +1,26 @@
-/// Data profil + statistik untuk layar beranda sementara.
+/// Profil, statistik, dan setelan user untuk tab Pengaturan.
 library;
 
 import 'package:get/get.dart';
 
 import '../models/api_error.dart';
 import '../models/enums.dart';
+import '../models/inputs.dart';
 import '../models/user.dart';
-import '../services/api_client.dart';
+import '../services/user_service.dart';
 import '../app/theme/app_theme.dart';
+import 'auth_controller.dart';
 
 class HomeController extends GetxController {
-  HomeController(this._api);
+  HomeController(this._service);
 
-  final ApiClient _api;
+  final UserService _service;
 
   final isLoading = true.obs;
   final errorMessage = RxnString();
   final theme = ThemePref.system.obs;
-
-  User? user;
-  UserStats? stats;
+  final user = Rxn<User>();
+  final stats = Rxn<UserStats>();
 
   @override
   void onInit() {
@@ -31,11 +32,10 @@ class HomeController extends GetxController {
     isLoading.value = true;
     errorMessage.value = null;
     try {
-      final data = await _api.get('/v1/me');
-      final map = data as Map<String, dynamic>;
-      user = User.fromJson(map['user'] as Map<String, dynamic>);
-      stats = UserStats.fromJson(map['stats'] as Map<String, dynamic>);
-      theme.value = user!.theme;
+      final data = await _service.fetchMe();
+      user.value = data.user;
+      stats.value = data.stats;
+      theme.value = data.user.theme;
       Get.changeThemeMode(AppTheme.themeModeOf(theme.value));
     } on ApiException catch (e) {
       errorMessage.value = e.message;
@@ -49,12 +49,41 @@ class HomeController extends GetxController {
     final previous = theme.value;
     theme.value = pref;
     Get.changeThemeMode(AppTheme.themeModeOf(pref));
-    try {
-      await _api.patch('/v1/me', body: {'theme': pref.wire});
-      return true;
-    } on ApiException {
+    return _persist(UpdateMeRequest(theme: pref), () {
       theme.value = previous;
       Get.changeThemeMode(AppTheme.themeModeOf(previous));
+    });
+  }
+
+  /// Simpan nama panggilan (kosong untuk menghapusnya).
+  Future<bool> setNickname(String nickname) =>
+      _persist(UpdateMeRequest(nickname: nickname), null);
+
+  /// Simpan pengingat bawaan untuk tipe baru.
+  Future<bool> setDefaultRem(List<int> rem) =>
+      _persist(UpdateMeRequest(defaultRem: rem), null);
+
+  /// Kirim perubahan ke server; [onFail] dipanggil untuk mengembalikan state
+  /// lama bila gagal. Berhasil atau tidak, data user ikut diperbarui.
+  Future<bool> _persist(
+    UpdateMeRequest request,
+    void Function()? onFail,
+  ) async {
+    try {
+      final updated = await _service.update(request);
+      user.value = updated;
+      // Sapaan di Beranda memakai cache AuthController, ikut diperbarui.
+      if (Get.isRegistered<AuthController>()) {
+        Get.find<AuthController>().user.value = updated;
+      }
+      return true;
+    } on ApiException catch (error) {
+      onFail?.call();
+      errorMessage.value = error.message;
+      return false;
+    } catch (_) {
+      onFail?.call();
+      errorMessage.value = 'Terjadi kesalahan. Coba lagi.';
       return false;
     }
   }

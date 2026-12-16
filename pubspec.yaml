@@ -49,6 +49,7 @@ dependencies:
   cached_network_image: ^4.1.1
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
+  flutter_svg: ^2.2.1
 
 dev_dependencies:
   flutter_test:
@@ -71,6 +72,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/android/
+    - assets/icon/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -29,7 +29,11 @@ import '../widgets/reminder_chips.dart';
 import '../widgets/stepper_input.dart';
 import '../widgets/type_icon.dart';
 
-Future<void> showEntryFormSheet(
+/// Buka sheet form tambah/edit jadwal. Mengembalikan `true` bila tersimpan.
+///
+/// Sheet ini bisa dibuka menumpuk di atas sheet lain (mis. Detail Jadwal);
+/// sheet di bawahnya tidak ikut tertutup.
+Future<bool> showEntryFormSheet(
   BuildContext context, {
   required EntriesController controller,
   Entry? entry,
@@ -73,12 +77,14 @@ Future<void> showEntryFormSheet(
   saving.close();
   errorText.dispose();
   shakeTick.dispose();
-  if (saved == true && context.mounted) {
+  final savedOk = saved == true;
+  if (savedOk && context.mounted) {
     showAppToast(
       context,
       entry == null ? 'Jadwal ditambahkan' : 'Perubahan disimpan',
     );
   }
+  return savedOk;
 }
 
 /// Baris error di footer: satu pesan + animasi shake seperti `.shake`.

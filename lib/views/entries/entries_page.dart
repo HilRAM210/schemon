@@ -75,7 +75,10 @@ class _EntriesPageState extends State<EntriesPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SafeArea(
+      // Stretch: blok judul yang mengecil mengikuti teks tidak boleh
+      // terdorong ke tengah oleh crossAxisAlignment default.
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),

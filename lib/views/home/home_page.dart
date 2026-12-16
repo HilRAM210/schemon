@@ -1,6 +1,6 @@
-/// Beranda sementara: profil, statistik, dan pengaturan tema.
-///
-/// Layar penuh (dashboard, jadwal, kalender) menyusul di fase berikutnya.
+/// Tab Pengaturan sesuai prototipe: profil Google + statistik, nama
+/// panggilan, tema, kurs USD (read-only), pengingat bawaan, dan keluar akun.
+/// Bagian Data (cadangkan/hapus semua) dan Akun menyusul di fase berikutnya.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,10 +10,20 @@ import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../models/enums.dart';
+import '../../models/user.dart';
 import '../../utils/constants.dart';
+import '../../utils/date_helper.dart';
+import '../../utils/formatters.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/app_pill_chip.dart';
+import '../widgets/app_segmented.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/google_g.dart';
+import '../widgets/reminder_chips.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/state_view.dart';
 
@@ -23,59 +33,11 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final home = Get.find<HomeController>();
-    final auth = Get.find<AuthController>();
-
-    Future<void> confirmSignOut() async {
-      final confirmed = await showAppBottomSheet<bool>(
-        context: context,
-        title: 'Keluar dari akun?',
-        subtitle: 'Kamu perlu masuk lagi untuk memakai Schemon.',
-        builder: (sheetContext) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.info_outline,
-              color: Theme.of(sheetContext).colorScheme.primary,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Jadwal dan riwayat tetap tersimpan di akun, kamu tidak '
-                'kehilangan data.',
-                style: Theme.of(sheetContext).textTheme.bodyMedium,
-              ),
-            ),
-          ],
-        ),
-        footer: Builder(
-          builder: (sheetContext) => Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Batal',
-                  variant: AppButtonVariant.ghost,
-                  onPressed: () => Navigator.pop(sheetContext, false),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AppButton(
-                  label: 'Keluar',
-                  variant: AppButtonVariant.dangerSolid,
-                  onPressed: () => Navigator.pop(sheetContext, true),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (confirmed == true) await auth.signOut();
-    }
 
     return Scaffold(
       body: SafeArea(
         child: Obx(() {
-          if (home.isLoading.value) {
+          if (home.isLoading.value && home.user.value == null) {
             return ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               children: [
@@ -106,130 +68,354 @@ class HomePage extends StatelessWidget {
           }
 
           final error = home.errorMessage.value;
-          if (error != null && home.user == null) {
+          if (error != null && home.user.value == null) {
             return StateView.error(error, onRetry: home.load);
           }
 
-          final user = home.user;
-          final stats = home.stats;
+          final user = home.user.value;
+          final stats = home.stats.value;
           return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             children: [
-              _Header(onSignOut: confirmSignOut),
-              const SizedBox(height: 20),
               Text(
-                'Selamat datang',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                'Pengaturan',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
                 ),
               ),
               Text(
-                user?.name ?? auth.user.value?.name ?? kAppName,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
+                'Atur Schemon sesuai kebutuhanmu.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 12.5,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 16),
+              const _SectionTitle('Profil'),
               _ProfileCard(
-                name: user?.name,
-                email: user?.email,
-                imageUrl: user?.pictureUrl,
+                user: user,
+                stats: stats,
+                controller: home,
+                onSignOut: () => _confirmSignOut(context),
               ),
-              if (stats != null) ...[
-                const SizedBox(height: 12),
-                _StatsCard(
-                  activeSchedules: stats.activeSchedules,
-                  types: stats.types,
-                  history: stats.history,
-                ),
-              ],
-              const SizedBox(height: 12),
-              _ThemeCard(controller: home),
               const SizedBox(height: 20),
-              Text(
-                '$kAppName v$kAppVersion. Pengingat keuangan yang tenang dan teratur.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+              const _SectionTitle('Tampilan'),
+              _AppearanceCard(controller: home, user: user),
+              const SizedBox(height: 20),
+              const _SectionTitle('Pengingat'),
+              _ReminderCard(controller: home, user: user),
+              const SizedBox(height: 20),
+              const _AppFooter(),
             ],
           );
         }),
       ),
     );
   }
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final auth = Get.find<AuthController>();
+    final confirmed = await showAppBottomSheet<bool>(
+      context: context,
+      title: 'Keluar dari akun?',
+      subtitle: 'Kamu perlu masuk lagi untuk memakai Schemon.',
+      builder: (sheetContext) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.info_outline,
+            color: Theme.of(sheetContext).colorScheme.primary,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Jadwal dan riwayat tetap tersimpan di akun, kamu tidak '
+              'kehilangan data.',
+              style: Theme.of(sheetContext).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+      footer: Builder(
+        builder: (sheetContext) => Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: 'Batal',
+                variant: AppButtonVariant.ghost,
+                onPressed: () => Navigator.pop(sheetContext, false),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppButton(
+                label: 'Keluar',
+                variant: AppButtonVariant.dangerSolid,
+                onPressed: () => Navigator.pop(sheetContext, true),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true) await auth.signOut();
+  }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.onSignOut});
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
 
-  final VoidCallback onSignOut;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            gradient: AppColors.brandGradient,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.event_note_rounded, color: Colors.white),
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text.toUpperCase(),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(width: 10),
-        Text(
-          kAppName,
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const Spacer(),
-        IconButton(
-          onPressed: onSignOut,
-          tooltip: 'Keluar',
-          icon: const Icon(Icons.logout_rounded),
-        ),
-      ],
+      ),
     );
   }
 }
 
+/// Kartu profil: sampul gradien, avatar, statistik, nama panggilan, keluar.
 class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({this.name, this.email, this.imageUrl});
+  const _ProfileCard({
+    required this.user,
+    required this.stats,
+    required this.controller,
+    required this.onSignOut,
+  });
 
-  final String? name;
-  final String? email;
-  final String? imageUrl;
+  final User? user;
+  final UserStats? stats;
+  final HomeController controller;
+  final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stats = this.stats;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            AppAvatar(imageUrl: imageUrl, name: name),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name ?? 'Pengguna',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 84,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const DecoratedBox(
+                  decoration: BoxDecoration(gradient: AppColors.brandGradient),
+                ),
+                Positioned(
+                  top: -40,
+                  right: -20,
+                  child: Container(
+                    width: 140,
+                    height: 140,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
                   ),
-                  if (email != null)
-                    Text(
-                      email!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                Positioned(
+                  bottom: -60,
+                  left: -30,
+                  child: Container(
+                    width: 130,
+                    height: 130,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Transform.translate(
+            offset: const Offset(0, -42),
+            child: Column(
+              children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.colorScheme.surface,
+                            width: 4,
+                          ),
+                        ),
+                        child: AppAvatar(
+                          imageUrl: user?.pictureUrl,
+                          name: user?.name,
+                          size: 76,
+                        ),
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
+                          ),
+                          child: const Center(child: GoogleG(size: 16)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  user?.name ?? 'Pengguna',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                if (user?.email != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      user!.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                  ),
+                const SizedBox(height: 10),
+                const AppPillChip(
+                  label: 'Terhubung dengan Google',
+                  variant: PillChipVariant.success,
+                  icon: Icons.cloud_done_outlined,
+                ),
+              ],
+            ),
+          ),
+          if (stats != null)
+            Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+              ),
+              child: Row(
+                children: [
+                  _stat(context, '${stats.activeSchedules}', 'Jadwal aktif'),
+                  _statDivider(context),
+                  _stat(context, '${stats.types}', 'Tipe'),
+                  _statDivider(context),
+                  _stat(context, '${stats.history}', 'Riwayat'),
                 ],
+              ),
+            ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+            ),
+            child: _NicknameField(controller: controller, user: user),
+          ),
+          InkWell(
+            onTap: onSignOut,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const _SettingIcon(icon: Icons.logout_rounded),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Keluar',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Data di perangkat ini tetap tersimpan.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: 0.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(BuildContext context, String value, String label) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -237,49 +423,263 @@ class _ProfileCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _statDivider(BuildContext context) => Container(
+    width: 1,
+    height: 34,
+    color: Theme.of(context).colorScheme.outlineVariant,
+  );
 }
 
-class _StatsCard extends StatelessWidget {
-  const _StatsCard({
-    required this.activeSchedules,
-    required this.types,
-    required this.history,
-  });
+/// Input nama panggilan yang tersimpan otomatis setelah jeda ketik.
+/// Nama panggilan: mode lihat (ikon pensil untuk mengubah) dan mode edit
+/// (ikon centang untuk menyimpan, silang untuk batal).
+class _NicknameField extends StatefulWidget {
+  const _NicknameField({required this.controller, required this.user});
 
-  final int activeSchedules;
-  final int types;
-  final int history;
+  final HomeController controller;
+  final User? user;
+
+  @override
+  State<_NicknameField> createState() => _NicknameFieldState();
+}
+
+class _NicknameFieldState extends State<_NicknameField> {
+  late final TextEditingController _text = TextEditingController();
+  bool _editing = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.text = widget.user?.nickname ?? '';
+  }
+
+  @override
+  void didUpdateWidget(_NicknameField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nickname = widget.user?.nickname ?? '';
+    if (!_editing && nickname != _text.text) _text.text = nickname;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final ok = await widget.controller.setNickname(_text.text.trim());
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _editing = false;
+    });
+    if (ok) showAppToast(context, 'Nama panggilan disimpan.');
+  }
+
+  void _cancel() {
+    setState(() {
+      _text.text = widget.user?.nickname ?? '';
+      _editing = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          children: [
-            _stat(context, '$activeSchedules', 'Jadwal aktif'),
-            _stat(context, '$types', 'Tipe'),
-            _stat(context, '$history', 'Riwayat'),
-          ],
+    final theme = Theme.of(context);
+    final nickname = widget.user?.nickname ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Nama panggilan',
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
-      ),
+        const SizedBox(height: 6),
+        if (!_editing)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  nickname.isEmpty ? 'Belum diatur' : nickname,
+                  style: nickname.isEmpty
+                      ? theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 15,
+                          fontStyle: FontStyle.italic,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        )
+                      : theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Ubah nama panggilan',
+                onPressed: () => setState(() => _editing = true),
+                icon: const Icon(Icons.edit_outlined, size: 20),
+              ),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: AppTextField(
+                  controller: _text,
+                  maxLength: 30,
+                  hintText: 'Nama kamu',
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _save(),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Simpan nama panggilan',
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.check_circle_outline,
+                        size: 22,
+                        color: theme.colorScheme.primary,
+                      ),
+              ),
+              IconButton(
+                tooltip: 'Batal',
+                onPressed: _saving ? null : _cancel,
+                icon: const Icon(Icons.close, size: 20),
+              ),
+            ],
+          ),
+        const SizedBox(height: 6),
+        Text(
+          'Dipakai untuk sapaan di Beranda.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 12,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
+}
 
-  Widget _stat(BuildContext context, String value, String label) {
-    return Expanded(
+/// Kartu Tampilan: tema dan kurs USD (read-only, diperbarui server).
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard({required this.controller, required this.user});
+
+  final HomeController controller;
+  final User? user;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final updated = controller.stats.value?.usdRateUpdatedAt;
+    return Card(
       child: Column(
         children: [
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w800),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tema',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Obx(
+                  () => AppSegmented<ThemePref>(
+                    options: const [
+                      AppSegmentedOption(
+                        value: ThemePref.light,
+                        label: 'Terang',
+                        icon: Icons.light_mode_outlined,
+                      ),
+                      AppSegmentedOption(
+                        value: ThemePref.dark,
+                        label: 'Gelap',
+                        icon: Icons.dark_mode_outlined,
+                      ),
+                      AppSegmentedOption(
+                        value: ThemePref.system,
+                        label: 'Sistem',
+                        icon: Icons.settings_suggest_outlined,
+                      ),
+                    ],
+                    selected: controller.theme.value,
+                    onChanged: (value) async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final ok = await controller.setTheme(value);
+                      if (!ok && context.mounted) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('Tema gagal disimpan. Coba lagi.'),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+            ),
+            child: Row(
+              children: [
+                const _SettingIcon(icon: Icons.attach_money_rounded),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Kurs USD',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        updated == null
+                            ? 'Belum diperbarui'
+                            : 'Diperbarui ${formatShortDate(updated)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  formatAmount(user?.usdRate ?? 0, 'IDR'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -288,13 +688,16 @@ class _StatsCard extends StatelessWidget {
   }
 }
 
-class _ThemeCard extends StatelessWidget {
-  const _ThemeCard({required this.controller});
+/// Kartu Pengingat: pengingat bawaan untuk tipe baru.
+class _ReminderCard extends StatelessWidget {
+  const _ReminderCard({required this.controller, required this.user});
 
   final HomeController controller;
+  final User? user;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -302,42 +705,104 @@ class _ThemeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Tampilan',
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              'Pengingat bawaan',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: 12),
-            Obx(
-              () => SegmentedButton<ThemePref>(
-                segments: const [
-                  ButtonSegment(
-                    value: ThemePref.light,
-                    label: Text('Terang'),
-                    icon: Icon(Icons.light_mode_outlined),
+            const SizedBox(height: 2),
+            Text(
+              'Berlaku untuk tipe baru. Boleh pilih beberapa.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ReminderChips(
+              selected: List<int>.from(user?.defaultRem ?? const [3, 1, 0]),
+              onChanged: (value) async {
+                final ok = await controller.setDefaultRem(value);
+                if (ok && context.mounted) {
+                  showAppToast(context, 'Pengingat bawaan disimpan.');
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingIcon extends StatelessWidget {
+  const _SettingIcon({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+    );
+  }
+}
+
+class _AppFooter extends StatelessWidget {
+  const _AppFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            const AppLogo(size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        'Schemon',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Versi $kAppVersion',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  ButtonSegment(
-                    value: ThemePref.dark,
-                    label: Text('Gelap'),
-                    icon: Icon(Icons.dark_mode_outlined),
-                  ),
-                  ButtonSegment(
-                    value: ThemePref.system,
-                    label: Text('Sistem'),
-                    icon: Icon(Icons.settings_suggest_outlined),
+                  Text(
+                    'Pengingat keuangan yang tenang dan teratur.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
-                selected: {controller.theme.value},
-                onSelectionChanged: (selection) async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final ok = await controller.setTheme(selection.first);
-                  if (!ok) {
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text('Tema gagal disimpan. Coba lagi.'),
-                      ),
-                    );
-                  }
-                },
               ),
             ),
           ],

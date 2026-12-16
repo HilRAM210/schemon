@@ -34,6 +34,8 @@ class _PressableState extends State<Pressable> {
       onPointerUp: (_) => setState(() => _pressed = false),
       onPointerCancel: (_) => setState(() => _pressed = false),
       child: GestureDetector(
+        // Opaque: seluruh area ikut menerima tap, bukan hanya isi anaknya.
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: AnimatedScale(
           duration: const Duration(milliseconds: 160),

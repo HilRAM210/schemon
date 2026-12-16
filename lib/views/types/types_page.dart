@@ -37,6 +37,7 @@ class TypesPage extends StatelessWidget {
     final theme = Theme.of(context);
     return SafeArea(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
@@ -190,9 +191,11 @@ class TypesPage extends StatelessWidget {
                       variant: AppButtonVariant.danger,
                       loading: saving.value,
                       onPressed: type.usageCount == 0
-                          ? () => Navigator.pop(
+                          ? () => _confirmDelete(
+                              context,
                               sheetContext,
-                              _TypeFormResult.delete,
+                              controller,
+                              type,
                             )
                           : null,
                     ),
@@ -226,20 +229,21 @@ class TypesPage extends StatelessWidget {
           context,
           type == null ? 'Tipe baru dibuat' : 'Tipe diperbarui',
         );
-      case _TypeFormResult.delete:
-        await _confirmDelete(context, controller, type!);
       case _TypeFormResult.cancelled:
         break;
     }
   }
 
+  /// Konfirmasi hapus tampil menumpuk di atas form; hapus berarti tutup
+  /// keduanya, batal berarti kembali ke form dengan isian utuh.
   Future<void> _confirmDelete(
-    BuildContext context,
+    BuildContext rootContext,
+    BuildContext sheetContext,
     TypesController controller,
     ScheduleType type,
   ) async {
     final confirmed = await showAppBottomSheet<bool>(
-      context: context,
+      context: sheetContext,
       title: 'Hapus tipe ini?',
       subtitle: 'Tipe “${type.name}” akan dihapus permanen.',
       builder: (_) => const Text(
@@ -247,13 +251,13 @@ class TypesPage extends StatelessWidget {
         'bisa dipakai lagi.',
       ),
       footer: Builder(
-        builder: (sheetContext) => Row(
+        builder: (confirmContext) => Row(
           children: [
             Expanded(
               child: AppButton(
                 label: 'Batal',
                 variant: AppButtonVariant.ghost,
-                onPressed: () => Navigator.pop(sheetContext, false),
+                onPressed: () => Navigator.pop(confirmContext, false),
               ),
             ),
             const SizedBox(width: 12),
@@ -261,24 +265,27 @@ class TypesPage extends StatelessWidget {
               child: AppButton(
                 label: 'Hapus',
                 variant: AppButtonVariant.dangerSolid,
-                onPressed: () => Navigator.pop(sheetContext, true),
+                onPressed: () => Navigator.pop(confirmContext, true),
               ),
             ),
           ],
         ),
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true) return;
     try {
       await controller.deleteType(type.id);
       await _syncEntryTypes();
-      if (context.mounted) showAppToast(context, 'Tipe dihapus');
+      if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+      if (rootContext.mounted) showAppToast(rootContext, 'Tipe dihapus');
     } on ApiException catch (error) {
-      if (context.mounted) showAppToast(context, error.message, long: true);
+      if (rootContext.mounted) {
+        showAppToast(rootContext, error.message, long: true);
+      }
       await controller.load();
     } catch (_) {
-      if (context.mounted) {
-        showAppToast(context, 'Tipe gagal dihapus. Coba lagi.', long: true);
+      if (rootContext.mounted) {
+        showAppToast(rootContext, 'Tipe gagal dihapus. Coba lagi.', long: true);
       }
     }
   }
@@ -322,7 +329,7 @@ class TypesPage extends StatelessWidget {
   }
 }
 
-enum _TypeFormResult { saved, delete, cancelled }
+enum _TypeFormResult { saved, cancelled }
 
 class _TypeCard extends StatelessWidget {
   const _TypeCard({
