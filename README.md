@@ -85,3 +85,8 @@ tidak memuat logika bisnis.
 | Web client ID Google (audience ID token) | `lib/utils/constants.dart` (`kGoogleServerClientId`) |
 | Package Android | `com.schemon.app` (`android/app/build.gradle.kts`) |
 | Signing rilis | `android/key.properties` (tidak disimpan di git) |
+
+Catatan: `kGoogleServerClientId` harus web client OAuth dari proyek Google Cloud
+`schemon-517412`. Jangan diganti dengan client ID dari `google-services.json`,
+karena proyek FCM berbeda dengan proyek OAuth, dan server memvalidasi audience
+ID token.
