@@ -64,3 +64,36 @@ class HistoryActionResult {
     );
   }
 }
+
+/// Hasil penghapusan jadwal (soft delete): pesan + batas waktu restore.
+class DeleteEntryResult {
+  const DeleteEntryResult({required this.message, this.restoreUntil});
+
+  /// Pesan siap tampil (toast), mis. "Jadwal dihapus, bisa diurungkan".
+  final String message;
+
+  /// Batas waktu restore (24 jam sejak dihapus).
+  final DateTime? restoreUntil;
+
+  factory DeleteEntryResult.fromJson(Map<String, dynamic> json) {
+    return DeleteEntryResult(
+      message: asString(json['message']),
+      restoreUntil: asDateOrNull(json['restoreUntil']),
+    );
+  }
+}
+
+/// Hasil pengembalian jadwal yang dihapus (`POST /v1/entries/{id}/restore`).
+class RestoreResult {
+  const RestoreResult({required this.entry, required this.message});
+
+  final Entry entry;
+  final String message;
+
+  factory RestoreResult.fromJson(Map<String, dynamic> json) {
+    return RestoreResult(
+      entry: Entry.fromJson(json['entry'] as Map<String, dynamic>),
+      message: asString(json['message']),
+    );
+  }
+}

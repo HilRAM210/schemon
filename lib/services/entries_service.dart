@@ -53,7 +53,17 @@ class EntriesService {
     return Entry.fromJson((data as Map)['entry'] as Map<String, dynamic>);
   }
 
-  Future<void> remove(String id) => _api.delete('/v1/entries/$id');
+  /// Hapus jadwal (soft delete, masih bisa dikembalikan dalam 24 jam).
+  Future<DeleteEntryResult> remove(String id) async {
+    final data = await _api.delete('/v1/entries/$id');
+    return DeleteEntryResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Kembalikan jadwal yang dihapus beserta seluruh riwayatnya.
+  Future<RestoreResult> restore(String id) async {
+    final data = await _api.post('/v1/entries/$id/restore');
+    return RestoreResult.fromJson(data as Map<String, dynamic>);
+  }
 
   /// Tandai satu periode lunas/diterima. [amount] wajib untuk mode Terbuka.
   Future<ActionResult> pay(String id, {double? amount}) async {

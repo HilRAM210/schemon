@@ -21,6 +21,7 @@ import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_segmented.dart';
 import '../widgets/app_switch.dart';
+import '../widgets/app_select.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/empty_illustration.dart';
@@ -912,25 +913,17 @@ class _EntryFormState extends State<_EntryForm> {
   }
 
   Widget _unitDropdown() {
-    return DropdownButtonFormField<ScheduleUnit>(
-      initialValue: _unit,
-      isExpanded: true,
-      style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600),
-      decoration: const InputDecoration(
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
-      items: const [
-        DropdownMenuItem(value: ScheduleUnit.day, child: Text('hari')),
-        DropdownMenuItem(value: ScheduleUnit.week, child: Text('minggu')),
-        DropdownMenuItem(value: ScheduleUnit.month, child: Text('bulan')),
-        DropdownMenuItem(value: ScheduleUnit.year, child: Text('tahun')),
+    return AppSelect<ScheduleUnit>(
+      value: _unit,
+      options: const [
+        AppSegmentedOption(value: ScheduleUnit.day, label: 'hari'),
+        AppSegmentedOption(value: ScheduleUnit.week, label: 'minggu'),
+        AppSegmentedOption(value: ScheduleUnit.month, label: 'bulan'),
+        AppSegmentedOption(value: ScheduleUnit.year, label: 'tahun'),
       ],
       onChanged: (value) => setState(() {
-        if (value != null) {
-          _unit = value;
-          _clampRem();
-        }
+        _unit = value;
+        _clampRem();
       }),
     );
   }

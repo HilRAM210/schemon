@@ -33,6 +33,16 @@ class TypesController extends GetxController {
     }
   }
 
+  /// Muat ulang tanpa memicu tampilan loading; dipakai setelah jadwal berubah
+  /// supaya jumlah pemakaian tipe tetap segar.
+  Future<void> refreshQuiet() async {
+    try {
+      types.assignAll(await _service.fetchAll());
+    } catch (_) {
+      // Data lama tetap tampil; akan disegarkan saat dimuat berikutnya.
+    }
+  }
+
   Future<void> createType(TypeInput input) async {
     await _service.create(input);
     await load();

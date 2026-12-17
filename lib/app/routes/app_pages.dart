@@ -50,7 +50,7 @@ class AppPages {
           Get.put<HistoryService>(HistoryService(Get.find()), permanent: true);
         }
         Get.put<EntriesController>(
-          EntriesController(Get.find(), Get.find(), Get.find()),
+          EntriesController(Get.find(), Get.find(), Get.find(), Get.find()),
         );
         Get.put<EntryActionsController>(
           EntryActionsController(Get.find(), Get.find(), Get.find()),

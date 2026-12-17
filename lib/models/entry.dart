@@ -34,6 +34,8 @@ class Entry {
     required this.createdAt,
     required this.updatedAt,
     required this.type,
+    this.skips = const [],
+    this.canUndoSkip = false,
   });
 
   final String id;
@@ -71,6 +73,15 @@ class Entry {
   final DateTime createdAt;
   final DateTime updatedAt;
   final TypeSummary type;
+
+  /// Periode yang dilewati, terbaru dulu. Detail biasanya menampilkan
+  /// maksimal 2 baris "Dilewati".
+  final List<EntrySkip> skips;
+
+  /// `true` bila tombol "Batalkan" pada baris Dilewati teratas boleh tampil
+  /// (skip terbaru, jadwal belum dihentikan, dan periode berikutnya masih
+  /// tepat setelahnya).
+  final bool canUndoSkip;
 
   /// Jatuh tempo periode berikutnya sesuai interval dan anchorDay.
   DateTime get nextDueDate =>
@@ -127,6 +138,10 @@ class Entry {
       createdAt: asDate(json['createdAt']),
       updatedAt: asDate(json['updatedAt']),
       type: TypeSummary.fromJson(json['type'] as Map<String, dynamic>),
+      skips: (json['skips'] as List? ?? const [])
+          .map((e) => EntrySkip.fromJson(e as Map<String, dynamic>))
+          .toList(growable: false),
+      canUndoSkip: asBool(json['canUndoSkip']),
     );
   }
 
@@ -157,5 +172,34 @@ class Entry {
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'type': type.toJson(),
+    'skips': skips.map((e) => e.toJson()).toList(),
+    'canUndoSkip': canUndoSkip,
+  };
+}
+
+/// Satu periode yang dilewati (`Entry.skips`).
+class EntrySkip {
+  const EntrySkip({required this.id, required this.period, required this.date});
+
+  final String id;
+
+  /// Periode yang dilewati (tanggal jatuh tempo yang dilewati).
+  final DateTime period;
+
+  /// Tanggal saat periode itu dilewati.
+  final DateTime date;
+
+  factory EntrySkip.fromJson(Map<String, dynamic> json) {
+    return EntrySkip(
+      id: asString(json['id']),
+      period: fromYmd(asString(json['period'])),
+      date: fromYmd(asString(json['date'])),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'period': toYmd(period),
+    'date': toYmd(date),
   };
 }

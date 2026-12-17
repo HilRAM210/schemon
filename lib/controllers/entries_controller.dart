@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../models/action_result.dart';
 import '../models/api_error.dart';
 import '../models/entry.dart';
 import '../models/history_item.dart';
@@ -10,13 +11,16 @@ import '../models/query_filters.dart';
 import '../models/schedule_type.dart';
 import '../services/dashboard_service.dart';
 import '../services/entries_service.dart';
+import '../services/history_service.dart';
 import '../services/types_service.dart';
+import 'types_controller.dart';
 
 class EntriesController extends GetxController {
   EntriesController(
     this._entriesService,
     this._typesService,
     this._dashboardService,
+    this._historyService,
   );
 
   static const pageSize = 20;
@@ -24,7 +28,12 @@ class EntriesController extends GetxController {
   final EntriesService _entriesService;
   final TypesService _typesService;
   final DashboardService _dashboardService;
+  final HistoryService _historyService;
   final entries = <Entry>[].obs;
+
+  /// Data mode riwayat (filter "Selesai"): catatan pembayaran global dari
+  /// `GET /v1/history`.
+  final historyItems = <HistoryItem>[].obs;
   final types = <ScheduleType>[].obs;
   final isLoading = false.obs;
   final isLoadingMore = false.obs;
@@ -60,6 +69,17 @@ class EntriesController extends GetxController {
   bool _typesLoaded = false;
 
   String get search => _search;
+
+  /// Mode riwayat aktif saat filter status "Selesai".
+  bool get isHistory => status.value == 'done';
+
+  /// Peta urutan lokal ke milik API riwayat (`new/old/amount/name`).
+  String get _historySort => switch (sort.value) {
+    'old' => 'old',
+    'amount' => 'amount',
+    'name' => 'name',
+    _ => 'new',
+  };
 
   bool get isFiltered =>
       _search.isNotEmpty ||
@@ -103,27 +123,51 @@ class EntriesController extends GetxController {
         _typesLoaded = true;
       }
 
-      final result = await _entriesService.fetchAll(
-        EntryFilter(
-          q: _search.trim().isEmpty ? null : _search.trim(),
-          status: status.value,
-          direction: direction.value,
-          typeIds: selectedTypeIds.isEmpty
-              ? null
-              : selectedTypeIds.toList(growable: false),
-          sort: sort.value,
-          limit: pageSize,
-          offset: reset ? 0 : entries.length,
-        ),
-      );
-      if (generation != _generation) return;
-      if (reset) {
-        entries.assignAll(result.items);
+      if (isHistory) {
+        final result = await _historyService.fetchAll(
+          HistoryFilter(
+            q: _search.trim().isEmpty ? null : _search.trim(),
+            direction: direction.value,
+            typeIds: selectedTypeIds.isEmpty
+                ? null
+                : selectedTypeIds.toList(growable: false),
+            sort: _historySort,
+            limit: pageSize,
+            offset: reset ? 0 : historyItems.length,
+          ),
+        );
+        if (generation != _generation) return;
+        if (reset) {
+          historyItems.assignAll(result.items);
+        } else {
+          historyItems.addAll(result.items);
+        }
+        total.value = result.total;
+        hasMore.value = result.hasMore;
       } else {
-        entries.addAll(result.items);
+        final result = await _entriesService.fetchAll(
+          EntryFilter(
+            q: _search.trim().isEmpty ? null : _search.trim(),
+            status: status.value,
+            direction: direction.value,
+            typeIds: selectedTypeIds.isEmpty
+                ? null
+                : selectedTypeIds.toList(growable: false),
+            // "old" hanya berlaku di mode riwayat.
+            sort: sort.value == 'old' ? 'due' : sort.value,
+            limit: pageSize,
+            offset: reset ? 0 : entries.length,
+          ),
+        );
+        if (generation != _generation) return;
+        if (reset) {
+          entries.assignAll(result.items);
+        } else {
+          entries.addAll(result.items);
+        }
+        total.value = result.total;
+        hasMore.value = result.hasMore;
       }
-      total.value = result.total;
-      hasMore.value = result.hasMore;
       if (reset) unawaited(_loadDoneMatchCount(generation));
     } on ApiException catch (error) {
       if (generation == _generation) errorMessage.value = error.message;
@@ -174,19 +218,32 @@ class EntriesController extends GetxController {
 
   /// Hitung jumlah jadwal yang cocok dengan kombinasi filter tertentu,
   /// dipakai sebagai pratinjau di sheet filter (limit 1, hanya `total`).
+  /// Status "Selesai" dihitung dari data riwayat.
   Future<int> countMatches({
     String? status,
     String? direction,
     List<String>? typeIds,
   }) async {
     try {
+      if (status == 'done') {
+        final result = await _historyService.fetchAll(
+          HistoryFilter(
+            q: _search.trim().isEmpty ? null : _search.trim(),
+            direction: direction,
+            typeIds: typeIds,
+            sort: 'new',
+            limit: 1,
+          ),
+        );
+        return result.total;
+      }
       final result = await _entriesService.fetchAll(
         EntryFilter(
           q: _search.trim().isEmpty ? null : _search.trim(),
           status: status,
           direction: direction,
           typeIds: typeIds,
-          sort: sort.value,
+          sort: sort.value == 'old' ? 'due' : sort.value,
           limit: 1,
         ),
       );
@@ -202,11 +259,25 @@ class EntriesController extends GetxController {
     _typesLoaded = true;
   }
 
+  /// Setelah jadwal bertambah/berubah/terhapus, jumlah pemakaian tipe ikut
+  /// berubah. Muat ulang kedua cache tipe tanpa memicu tampilan loading.
+  Future<void> _refreshTypesAfterMutation() async {
+    try {
+      await refreshTypes();
+    } catch (_) {
+      // Cache tipe menyusul saat dimuat berikutnya.
+    }
+    if (Get.isRegistered<TypesController>()) {
+      await Get.find<TypesController>().refreshQuiet();
+    }
+  }
+
   Future<void> createEntry(EntryInput input) async {
     final entry = await _entriesService.create(input);
     _flash(entry.id);
     await load();
     unawaited(loadDashboard());
+    unawaited(_refreshTypesAfterMutation());
   }
 
   Future<void> updateEntry(String id, EntryUpdate input) async {
@@ -214,6 +285,7 @@ class EntriesController extends GetxController {
     _flash(entry.id);
     await load();
     unawaited(loadDashboard());
+    unawaited(_refreshTypesAfterMutation());
   }
 
   /// Nyalakan kilat hijau di kartu jadwal selama 1,5 detik.
@@ -226,11 +298,28 @@ class EntriesController extends GetxController {
     );
   }
 
-  Future<void> deleteEntry(String id) async {
-    await _entriesService.remove(id);
+  /// Hapus jadwal (soft delete). Hasilnya berisi pesan + batas waktu restore
+  /// untuk toast "Urungkan".
+  Future<DeleteEntryResult> deleteEntry(String id) async {
+    final result = await _entriesService.remove(id);
     await load();
     unawaited(loadDashboard());
+    unawaited(_refreshTypesAfterMutation());
+    return result;
   }
+
+  /// Kembalikan jadwal yang dihapus beserta seluruh riwayatnya.
+  Future<RestoreResult> restoreEntry(String id) async {
+    final result = await _entriesService.restore(id);
+    _flash(result.entry.id);
+    await load();
+    unawaited(loadDashboard());
+    unawaited(_refreshTypesAfterMutation());
+    return result;
+  }
+
+  /// Ambil satu jadwal lengkap (dipakai membuka detail dari daftar riwayat).
+  Future<Entry> fetchEntry(String id) => _entriesService.fetch(id);
 
   Future<List<HistoryItem>> fetchRecentHistory(String id) async {
     final result = await _entriesService.fetchHistory(id);

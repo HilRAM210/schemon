@@ -32,38 +32,57 @@ import 'entry_history_sheet.dart';
 import 'entry_multi_pay_sheet.dart';
 
 /// Buka sheet detail jadwal. Aksi yang membuka sheet lain (edit, bayar
-/// sekaligus, detail riwayat) menumpuk di atas sheet ini; aksi yang selesai
-/// menutup detail lalu menampilkan toast lewat [context] halaman induk.
+/// sekaligus, detail riwayat) menumpuk di atas sheet ini; area bayar dan
+/// tombol aksi berada di footer sticky seperti prototipe.
 Future<void> showEntryDetailSheet(
   BuildContext context, {
   required EntriesController controller,
   required Entry entry,
 }) {
   final actions = Get.find<EntryActionsController>();
+  final detailsKey = GlobalKey<_EntryDetailsState>();
+  final tick = ValueNotifier<int>(0);
   return showAppBottomSheet<void>(
     context: context,
     title: 'Detail Jadwal',
     builder: (_) => _EntryDetails(
+      key: detailsKey,
       entry: entry,
       controller: controller,
       actions: actions,
       rootContext: context,
+      tick: tick,
+    ),
+    footer: Builder(
+      builder: (sheetContext) => ValueListenableBuilder<int>(
+        valueListenable: tick,
+        builder: (_, _, _) {
+          final state = detailsKey.currentState;
+          if (state == null) return const SizedBox.shrink();
+          return state.buildActions(sheetContext);
+        },
+      ),
     ),
   );
 }
 
 class _EntryDetails extends StatefulWidget {
   const _EntryDetails({
+    super.key,
     required this.entry,
     required this.controller,
     required this.actions,
     required this.rootContext,
+    required this.tick,
   });
 
   final Entry entry;
   final EntriesController controller;
   final EntryActionsController actions;
   final BuildContext rootContext;
+
+  /// Penanda perubahan state untuk membangun ulang footer sheet.
+  final ValueNotifier<int> tick;
 
   @override
   State<_EntryDetails> createState() => _EntryDetailsState();
@@ -86,6 +105,14 @@ class _EntryDetailsState extends State<_EntryDetails> {
   void initState() {
     super.initState();
     _loadHistory();
+  }
+
+  /// Setiap perubahan state memberi tahu footer sheet untuk ikut membangun
+  /// ulang (footer berada di luar subtree widget ini).
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    widget.tick.value++;
   }
 
   @override
@@ -127,9 +154,9 @@ class _EntryDetailsState extends State<_EntryDetails> {
       ? 'Catat Penerimaan'
       : 'Catat Pembayaran';
 
-  void _toastTop(String message, {bool error = false}) {
+  void _toast(String message) {
     if (!mounted) return;
-    showAppTopToast(context, message, error: error);
+    showAppToast(context, message);
   }
 
   Future<void> _toggleAuto(bool value) async {
@@ -145,17 +172,17 @@ class _EntryDetailsState extends State<_EntryDetails> {
       );
       if (!mounted) return;
       setState(() => _entry = result.entry);
-      _toastTop(result.message);
+      _toast(result.message);
     } on ApiException catch (error) {
       if (mounted) {
         setState(() => _actionError = error.message);
-        _toastTop(error.message, error: true);
+        _toast(error.message);
       }
     } catch (_) {
       if (mounted) {
         const message = 'Terjadi kesalahan. Coba lagi.';
         setState(() => _actionError = message);
-        _toastTop(message, error: true);
+        _toast(message);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -326,7 +353,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     final today = dateOnly(DateTime.now());
     if (_entry.completed && _resumeDate.isBefore(today)) {
       setState(() => _resumeInvalid = true);
-      _toastTop('Pilih tanggal hari ini atau setelahnya', error: true);
+      _toast('Pilih tanggal hari ini atau setelahnya');
       return;
     }
     await _perform(
@@ -364,9 +391,46 @@ class _EntryDetailsState extends State<_EntryDetails> {
       actions: widget.actions,
     );
     if (outcome == null || !mounted) return;
-    final rootContext = widget.rootContext;
-    Navigator.of(context).pop();
-    if (rootContext.mounted) showAppToast(rootContext, outcome.message);
+    // Kembali ke detail jadwal dengan data terbaru (sheet ini tetap terbuka).
+    setState(() {
+      if (outcome.entry != null) _entry = outcome.entry!;
+    });
+    _loadHistory();
+    _toast(outcome.message);
+  }
+
+  /// Batalkan catatan otomatis terbaru langsung dari baris riwayat
+  /// (sama dengan Detail Riwayat -> Batalkan, seperti prototipe).
+  Future<void> _quickRevert(HistoryItem item) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _actionError = null;
+    });
+    try {
+      final result = await widget.actions.deleteHistory(item);
+      if (!mounted) return;
+      setState(() {
+        if (result.entry != null) _entry = result.entry!;
+        _busy = false;
+      });
+      _loadHistory();
+      _toast(result.message);
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _actionError = error.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _actionError = 'Terjadi kesalahan. Coba lagi.';
+        });
+      }
+    }
   }
 
   Future<void> _edit() async {
@@ -384,10 +448,10 @@ class _EntryDetailsState extends State<_EntryDetails> {
     final confirmed = await showAppBottomSheet<bool>(
       context: context,
       title: 'Hapus jadwal ini?',
-      subtitle: '“${_entry.name}” beserta riwayatnya akan dihapus permanen.',
+      subtitle: '“${_entry.name}” beserta riwayatnya akan dihapus.',
       builder: (_) => const Text(
-        'Tindakan ini tidak dapat diurungkan. Pastikan jadwal yang benar '
-        'sebelum menghapus.',
+        'Bisa diurungkan tepat setelahnya. Setelah jendela pengembalian '
+        'selesai, data dibuang permanen.',
       ),
       footer: Builder(
         builder: (confirmContext) => Row(
@@ -417,11 +481,16 @@ class _EntryDetailsState extends State<_EntryDetails> {
       _actionError = null;
     });
     try {
-      await widget.controller.deleteEntry(_entry.id);
+      final result = await widget.controller.deleteEntry(_entry.id);
       if (!mounted) return;
       final rootContext = widget.rootContext;
+      final entryId = _entry.id;
       Navigator.of(context).pop();
-      if (rootContext.mounted) showAppToast(rootContext, 'Jadwal dihapus.');
+      if (!rootContext.mounted) return;
+      _showUndoToast(rootContext, result.message, () async {
+        final restored = await widget.controller.restoreEntry(entryId);
+        return restored.message;
+      });
     } on ApiException catch (error) {
       if (mounted) setState(() => _actionError = error.message);
     } catch (_) {
@@ -835,14 +904,6 @@ class _EntryDetailsState extends State<_EntryDetails> {
         ],
         const SizedBox(height: 16),
         _buildHistory(theme, textTheme, palette),
-        const SizedBox(height: 16),
-        Divider(
-          height: 1,
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
-        ),
-        const SizedBox(height: 16),
-        _buildActions(theme, textTheme, palette),
-        const SizedBox(height: 8),
       ],
     );
   }
@@ -929,8 +990,110 @@ class _EntryDetailsState extends State<_EntryDetails> {
               ),
             _historyRow(theme, textTheme, palette, item),
           ],
+        // Periode yang dilewati, maksimal 2 baris seperti prototipe.
+        for (final (index, skip) in _entry.skips.take(2).indexed) ...[
+          if (history.isNotEmpty || index > 0)
+            Divider(
+              height: 1,
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+            ),
+          _skipRow(theme, textTheme, palette, skip, index),
+        ],
       ],
     );
+  }
+
+  Widget _skipRow(
+    ThemeData theme,
+    TextTheme textTheme,
+    Palette palette,
+    EntrySkip skip,
+    int index,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: palette.line.withValues(alpha: 0.6),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.skip_next_outlined, size: 14, color: palette.sub),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Dilewati',
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  'Periode ${formatShortDate(skip.period)}',
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (index == 0 && _entry.canUndoSkip)
+            TextButton(
+              onPressed: _busy ? null : _undoSkip,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text(
+                'Batalkan',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Kembalikan periode yang dilewati; detail tetap terbuka dengan data baru.
+  Future<void> _undoSkip() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _actionError = null;
+    });
+    try {
+      final result = await widget.actions.undoSkip(_entry);
+      if (!mounted) return;
+      setState(() {
+        _entry = result.entry;
+        _busy = false;
+      });
+      _loadHistory();
+      _toast(result.message);
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _actionError = error.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _actionError = 'Terjadi kesalahan. Coba lagi.';
+        });
+      }
+    }
   }
 
   Widget _historyRow(
@@ -976,6 +1139,22 @@ class _EntryDetailsState extends State<_EntryDetails> {
               ],
             ),
           ),
+          if (item.auto && item.last && item.id != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: TextButton(
+                onPressed: _busy ? null : () => _quickRevert(item),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Batalkan',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
           Text(
             formatAmount(item.amount, item.currency.wire),
             style: textTheme.bodySmall?.copyWith(
@@ -995,7 +1174,14 @@ class _EntryDetailsState extends State<_EntryDetails> {
     );
   }
 
-  Widget _buildActions(ThemeData theme, TextTheme textTheme, Palette palette) {
+  /// Konten footer sheet: area bayar (atau form bayar), tanggal aktifkan
+  /// lagi, catatan tunggakan, dan baris tombol aksi.
+  Widget buildActions(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
     final tiles = <Widget>[
       if (_entry.tenorTotal != null && !_entry.completed)
         _ActionTile(
@@ -1013,7 +1199,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
         ),
       if (_entry.stopped != null)
         _ActionTile(
-          icon: Icons.restart_alt,
+          icon: Icons.rotate_left,
           label: 'Aktifkan',
           tone: _ActionTone.ghost,
           onTap: _busy ? null : _resume,
@@ -1181,7 +1367,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
               focusNode: _payFocus,
               currency: _entry.currency,
               hasError: _payInvalid,
-              fontSize: 20,
+              fontSize: 17,
               onChanged: (_) => setState(() {
                 _payInvalid = false;
                 _actionError = null;

@@ -7,19 +7,25 @@ import 'package:get/get.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../controllers/entries_controller.dart';
+import '../../controllers/entry_actions_controller.dart';
+import '../../models/api_error.dart';
 import '../../models/entry.dart';
 import '../../models/enums.dart';
+import '../../models/history_item.dart';
 import '../../utils/date_helper.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_segmented.dart';
 import '../widgets/app_text_field.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/empty_illustration.dart';
 import '../widgets/entry_card.dart';
+import '../widgets/history_card.dart';
 import '../widgets/pressable.dart';
 import '../widgets/state_view.dart';
 import 'entry_detail_sheet.dart';
 import 'entry_filter_sheet.dart';
 import 'entry_form_sheet.dart';
+import 'entry_history_sheet.dart';
 
 /// Filter cepat di atas daftar, salinan `QUICK_FILTERS` prototipe.
 const List<({String id, String label, String status})> _quickFilters = [
@@ -170,7 +176,11 @@ class _EntriesPageState extends State<EntriesPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
             child: Obx(() {
-              final sortLabel = sortFilterOptions
+              final isHistory = controller.isHistory;
+              final options = isHistory
+                  ? historySortFilterOptions
+                  : sortFilterOptions;
+              final sortLabel = options
                   .firstWhere((o) => o.id == controller.sort.value)
                   .label;
               return Row(
@@ -184,7 +194,9 @@ class _EntriesPageState extends State<EntriesPage> {
                         ),
                         children: [
                           TextSpan(
-                            text: '${controller.total.value} jadwal, urut ',
+                            text:
+                                '${controller.total.value} '
+                                '${isHistory ? 'riwayat' : 'jadwal'}, urut ',
                           ),
                           TextSpan(
                             text: sortLabel,
@@ -222,36 +234,53 @@ class _EntriesPageState extends State<EntriesPage> {
           ),
           Expanded(
             child: Obx(() {
-              if (controller.isLoading.value && controller.entries.isEmpty) {
+              final listEmpty = controller.isHistory
+                  ? controller.historyItems.isEmpty
+                  : controller.entries.isEmpty;
+              if (controller.isLoading.value && listEmpty) {
                 return StateView.loading();
               }
-              if (controller.errorMessage.value != null &&
-                  controller.entries.isEmpty) {
+              if (controller.errorMessage.value != null && listEmpty) {
                 return StateView.error(
                   controller.errorMessage.value!,
                   onRetry: controller.load,
                 );
               }
-              if (controller.entries.isEmpty) {
+              if (listEmpty) {
                 return RefreshIndicator(
                   onRefresh: controller.load,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       const SizedBox(height: 40),
-                      _EmptySchedule(
-                        filtered: controller.isFiltered,
-                        onClear: () {
-                          _searchField.clear();
-                          controller.status.value = 'all';
-                          controller.direction.value = 'all';
-                          controller.sort.value = 'due';
-                          controller.selectedTypeIds.clear();
-                          controller.setSearch('');
-                        },
-                        onAdd: () =>
-                            showEntryFormSheet(context, controller: controller),
-                      ),
+                      if (controller.isHistory)
+                        _EmptyHistory(
+                          filtered: controller.isFiltered,
+                          onClear: () {
+                            _searchField.clear();
+                            controller.status.value = 'all';
+                            controller.direction.value = 'all';
+                            controller.sort.value = 'due';
+                            controller.selectedTypeIds.clear();
+                            controller.setSearch('');
+                          },
+                        )
+                      else
+                        _EmptySchedule(
+                          filtered: controller.isFiltered,
+                          onClear: () {
+                            _searchField.clear();
+                            controller.status.value = 'all';
+                            controller.direction.value = 'all';
+                            controller.sort.value = 'due';
+                            controller.selectedTypeIds.clear();
+                            controller.setSearch('');
+                          },
+                          onAdd: () => showEntryFormSheet(
+                            context,
+                            controller: controller,
+                          ),
+                        ),
                       if (_showDoneHint(controller))
                         _DoneHint(controller: controller),
                     ],
@@ -259,7 +288,7 @@ class _EntriesPageState extends State<EntriesPage> {
                 );
               }
 
-              final rows = _buildRows(controller.entries);
+              final rows = _buildRows();
               final hasError = controller.errorMessage.value != null;
               final flashId = controller.flashEntryId.value;
               return Stack(
@@ -369,7 +398,9 @@ class _EntriesPageState extends State<EntriesPage> {
     return '';
   }
 
-  List<_ListRow> _buildRows(List<Entry> entries) {
+  List<_ListRow> _buildRows() {
+    if (controller.isHistory) return _buildHistoryRows();
+    final entries = controller.entries;
     final grouped = controller.sort.value == 'due';
     if (!grouped) {
       return [for (final entry in entries) _ListRow.entry(entry)];
@@ -386,6 +417,28 @@ class _EntriesPageState extends State<EntriesPage> {
         _ListRow.header(group.key, group.value.length),
         for (final entry in group.value)
           _ListRow.entry(entry, groupLabel: group.key),
+      ],
+    ];
+  }
+
+  /// Mode riwayat: grup per tanggal bayar untuk urut Terbaru/Terlama,
+  /// daftar datar untuk urut Nominal/Nama.
+  List<_ListRow> _buildHistoryRows() {
+    final items = controller.historyItems;
+    final grouped =
+        controller.sort.value == 'due' || controller.sort.value == 'old';
+    if (!grouped) {
+      return [for (final item in items) _ListRow.history(item)];
+    }
+    final groups = <String, List<HistoryItem>>{};
+    for (final item in items) {
+      groups.putIfAbsent(historyGroupLabel(item.date), () => []).add(item);
+    }
+    return [
+      for (final group in groups.entries) ...[
+        _ListRow.header(group.key, group.value.length),
+        for (final item in group.value)
+          _ListRow.history(item, groupLabel: group.key),
       ],
     ];
   }
@@ -447,7 +500,52 @@ class _EntriesPageState extends State<EntriesPage> {
           ),
         );
       },
+      history: (item, groupLabel) {
+        final grouped =
+            controller.sort.value == 'due' || controller.sort.value == 'old';
+        return Padding(
+          key: ValueKey('h-${item.id ?? '${item.entryId}-${item.date}'}'),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: HistoryCard(
+            item: item,
+            type: controller.types.firstWhereOrNull(
+              (type) => type.id == item.typeId,
+            ),
+            index: index,
+            showDate: !grouped,
+            onTap: () => _openHistoryItem(context, item),
+          ),
+        );
+      },
     );
+  }
+
+  /// Buka Detail Riwayat dari daftar riwayat (baris tanpa id membuka Detail
+  /// Jadwal). Entri lengkap diambil dulu karena kartu hanya ringkasan.
+  Future<void> _openHistoryItem(BuildContext context, HistoryItem item) async {
+    Entry entry;
+    try {
+      entry = await controller.fetchEntry(item.entryId);
+    } on ApiException catch (error) {
+      if (context.mounted) showAppToast(context, error.message, long: true);
+      return;
+    } catch (_) {
+      if (context.mounted) {
+        showAppToast(context, 'Terjadi kesalahan. Coba lagi.', long: true);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    if (item.id == null) {
+      await showEntryDetailSheet(context, controller: controller, entry: entry);
+    } else {
+      await showEntryHistorySheet(
+        context,
+        entry: entry,
+        item: item,
+        actions: Get.find<EntryActionsController>(),
+      );
+    }
   }
 
   Future<void> _openFilters(
@@ -573,7 +671,11 @@ class _Pager extends StatelessWidget {
                 text: '${controller.total.value}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const TextSpan(text: ' jadwal sudah tampil.'),
+              TextSpan(
+                text: controller.isHistory
+                    ? ' riwayat sudah tampil.'
+                    : ' jadwal sudah tampil.',
+              ),
             ],
           ),
           textAlign: TextAlign.center,
@@ -603,7 +705,9 @@ class _Pager extends StatelessWidget {
               children: [
                 const TextSpan(text: 'Menampilkan '),
                 TextSpan(
-                  text: '${controller.entries.length}',
+                  text: controller.isHistory
+                      ? '${controller.historyItems.length}'
+                      : '${controller.entries.length}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const TextSpan(text: ' dari '),
@@ -717,29 +821,94 @@ class _EmptySchedule extends StatelessWidget {
   }
 }
 
-/// Baris daftar: header grup tanggal atau kartu jadwal.
+class _EmptyHistory extends StatelessWidget {
+  const _EmptyHistory({required this.filtered, required this.onClear});
+
+  final bool filtered;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const EmptyIllustration(),
+              const SizedBox(height: 8),
+              Text(
+                'Belum ada riwayat',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 250),
+                child: Text(
+                  'Yang sudah dibayar atau diterima akan tercatat di sini.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (filtered) ...[
+                const SizedBox(height: 8),
+                AppButton(
+                  label: 'Hapus filter',
+                  icon: Icons.refresh,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: onClear,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris daftar: header grup, kartu jadwal, atau kartu riwayat.
 class _ListRow {
   const _ListRow.header(this.label, this.count)
     : entry = null,
+      historyItem = null,
       groupLabel = null;
 
   const _ListRow.entry(Entry this.entry, {this.groupLabel})
     : label = null,
-      count = 0;
+      count = 0,
+      historyItem = null;
+
+  const _ListRow.history(HistoryItem this.historyItem, {this.groupLabel})
+    : label = null,
+      count = 0,
+      entry = null;
 
   final String? label;
   final int count;
   final Entry? entry;
+  final HistoryItem? historyItem;
 
-  /// Grup tempat kartu ini berada (untuk aturan tanggal/chip).
+  /// Grup tempat baris ini berada (untuk aturan tanggal/chip).
   final String? groupLabel;
 
   T map<T>({
     required T Function(String label, int count, bool isOverdue) header,
     required T Function(Entry entry, String? groupLabel) entry,
+    required T Function(HistoryItem item, String? groupLabel) history,
   }) {
-    final value = this.entry;
-    if (value != null) return entry(value, groupLabel);
+    final historyValue = historyItem;
+    if (historyValue != null) return history(historyValue, groupLabel);
+    final entryValue = this.entry;
+    if (entryValue != null) return entry(entryValue, groupLabel);
     return header(label!, count, label == 'Terlambat');
   }
 }

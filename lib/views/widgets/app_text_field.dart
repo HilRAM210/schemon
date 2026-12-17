@@ -126,15 +126,15 @@ class _AppTextFieldState extends State<AppTextField> {
             boxShadow: error
                 ? [
                     BoxShadow(
-                      color: palette.danger.withValues(alpha: 0.12),
-                      spreadRadius: 3,
+                      color: palette.danger.withValues(alpha: 0.18),
+                      blurRadius: 6,
                     ),
                   ]
                 : _focused
                 ? [
                     BoxShadow(
-                      color: palette.primary.withValues(alpha: 0.15),
-                      spreadRadius: 3,
+                      color: palette.primary.withValues(alpha: 0.2),
+                      blurRadius: 6,
                     ),
                   ]
                 : null,

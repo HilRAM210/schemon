@@ -27,6 +27,14 @@ const List<({String id, String label})> sortFilterOptions = [
   (id: 'name', label: 'Nama'),
 ];
 
+/// Opsi urutan mode riwayat (status "Selesai"), salinan `HIST_SORT` prototipe.
+const List<({String id, String label})> historySortFilterOptions = [
+  (id: 'due', label: 'Terbaru'),
+  (id: 'old', label: 'Terlama'),
+  (id: 'amount', label: 'Nominal'),
+  (id: 'name', label: 'Nama'),
+];
+
 const List<({String id, String label})> directionFilterOptions = [
   (id: 'all', label: 'Semua'),
   (id: 'out', label: 'Pengeluaran'),
@@ -201,7 +209,10 @@ class _EntryFilterFormState extends State<_EntryFilterForm> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final option in sortFilterOptions)
+            for (final option
+                in (_status == 'done'
+                    ? historySortFilterOptions
+                    : sortFilterOptions))
               _FilterChip(
                 label: option.label,
                 selected: _sort == option.id,
@@ -220,7 +231,11 @@ class _EntryFilterFormState extends State<_EntryFilterForm> {
               _FilterChip(
                 label: option.label,
                 selected: _status == option.id,
-                onTap: () => _onChanged(() => _status = option.id),
+                onTap: () => _onChanged(() {
+                  _status = option.id;
+                  // "Terlama" hanya berlaku di mode riwayat (status Selesai).
+                  if (_status != 'done' && _sort == 'old') _sort = 'due';
+                }),
               ),
           ],
         ),

@@ -1,12 +1,13 @@
-/// Toast di bagian bawah layar, bisa dilengkapi aksi (mis. "Urungkan"),
-/// serta toast overlay di atas layar untuk pesan saat sheet masih terbuka.
+/// Toast bawah ala prototipe: muncul sebagai overlay di atas sheet (bukan di
+/// belakangnya), bisa dilengkapi aksi (mis. "Urungkan") dengan durasi panjang
+/// 6 detik.
 library;
-
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
+
+OverlayEntry? _current;
 
 void showAppToast(
   BuildContext context,
@@ -15,96 +16,69 @@ void showAppToast(
   VoidCallback? onAction,
   bool long = false,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: long
-            ? const Duration(seconds: 6)
-            : const Duration(seconds: 3),
-        action: actionLabel == null
-            ? null
-            : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
-      ),
-    );
-}
-
-OverlayEntry? _topToastEntry;
-
-void _hideTopToast() {
-  final entry = _topToastEntry;
-  _topToastEntry = null;
-  entry?.remove();
-}
-
-/// Toast di tepi atas layar lewat overlay agar tidak tertutup bottom sheet.
-void showAppTopToast(
-  BuildContext context,
-  String message, {
-  String? actionLabel,
-  VoidCallback? onAction,
-  bool long = false,
-  bool error = false,
-}) {
+  _current?.remove();
+  _current = null;
   final overlay = Overlay.of(context, rootOverlay: true);
-  _hideTopToast();
   late final OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _TopToast(
+    builder: (overlayContext) => _ToastView(
       message: message,
       actionLabel: actionLabel,
-      error: error,
+      duration: long ? const Duration(seconds: 6) : const Duration(seconds: 3),
       onAction: onAction == null
           ? null
           : () {
-              _hideTopToast();
+              _dismiss(entry);
               onAction();
             },
-      onDismiss: () {
-        if (identical(_topToastEntry, entry)) _hideTopToast();
-      },
-      duration: Duration(seconds: long ? 6 : 3),
+      onDismiss: () => _dismiss(entry),
     ),
   );
-  _topToastEntry = entry;
+  _current = entry;
   overlay.insert(entry);
 }
 
-class _TopToast extends StatefulWidget {
-  const _TopToast({
+void _dismiss(OverlayEntry entry) {
+  if (!entry.mounted) return;
+  entry.remove();
+  if (_current == entry) _current = null;
+}
+
+class _ToastView extends StatefulWidget {
+  const _ToastView({
     required this.message,
     required this.duration,
     required this.onDismiss,
     this.actionLabel,
     this.onAction,
-    this.error = false,
   });
 
   final String message;
-  final Duration duration;
-  final VoidCallback onDismiss;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final bool error;
+  final Duration duration;
+  final VoidCallback onDismiss;
 
   @override
-  State<_TopToast> createState() => _TopToastState();
+  State<_ToastView> createState() => _ToastViewState();
 }
 
-class _TopToastState extends State<_TopToast> {
-  Timer? _timer;
+class _ToastViewState extends State<_ToastView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  )..forward();
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(widget.duration, widget.onDismiss);
+    Future.delayed(widget.duration, widget.onDismiss);
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -115,66 +89,54 @@ class _TopToastState extends State<_TopToast> {
         ? AppColors.dark
         : AppColors.light;
     final isDark = theme.brightness == Brightness.dark;
-    final background = isDark ? palette.surface : palette.ink;
-    final foreground = isDark ? palette.ink : Colors.white;
 
     return Positioned(
-      top: MediaQuery.of(context).padding.top + 12,
-      left: 16,
-      right: 16,
-      child: Material(
-        color: background,
-        elevation: 8,
-        shadowColor: const Color(0x3D020617),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-          child: Row(
-            children: [
-              Icon(
-                widget.error ? Icons.error_outline : Icons.check_circle_outline,
-                size: 18,
-                color: widget.error
-                    ? palette.danger
-                    : isDark
-                    ? palette.primary
-                    : const Color(0xFF5EEAD4),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  widget.message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: foreground,
-                  ),
-                ),
-              ),
-              if (widget.actionLabel != null)
-                TextButton(
-                  onPressed: widget.onAction,
-                  style: TextButton.styleFrom(
-                    foregroundColor: isDark
-                        ? palette.primary
-                        : const Color(0xFF5EEAD4),
-                    textStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
+      left: 12,
+      right: 12,
+      bottom: MediaQuery.of(context).viewPadding.bottom + 78,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final t = Curves.easeOutQuart.transform(_controller.value);
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, 16 * (1 - t)),
+              child: child,
+            ),
+          );
+        },
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            decoration: BoxDecoration(
+              color: isDark ? palette.surface : palette.ink,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.message,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: isDark ? palette.ink : Colors.white,
                     ),
-                    visualDensity: VisualDensity.compact,
                   ),
-                  child: Text(widget.actionLabel!),
                 ),
-              IconButton(
-                tooltip: 'Tutup',
-                onPressed: widget.onDismiss,
-                icon: Icon(Icons.close, size: 16, color: foreground),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
+                if (widget.actionLabel != null)
+                  TextButton(
+                    onPressed: widget.onAction,
+                    child: Text(
+                      widget.actionLabel!,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? palette.primary : Color(0xFF5EEAD4),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

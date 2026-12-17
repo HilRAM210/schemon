@@ -141,6 +141,10 @@ void main() {
         'color': 'rose',
         'direction': 'out',
       },
+      'skips': [
+        {'id': 's-1', 'period': '2026-11-15', 'date': '2026-11-16'},
+      ],
+      'canUndoSkip': true,
     };
 
     test('fromJson membaca field wajib dan nullable', () {
@@ -151,6 +155,8 @@ void main() {
       expect(entry.stopped, isNull);
       expect(entry.status, EntryStatus.soon);
       expect(entry.type.name, 'Cicilan');
+      expect(entry.skips.single.period, DateTime(2026, 11, 15));
+      expect(entry.canUndoSkip, isTrue);
     });
 
     test('toJson roundtrip identik (tanggal YYYY-MM-DD dipertahankan)', () {

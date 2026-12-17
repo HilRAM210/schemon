@@ -12,6 +12,8 @@ import '../../utils/amount_input.dart';
 import '../../utils/date_helper.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_select.dart';
+import '../widgets/app_segmented.dart';
 import '../widgets/money_field.dart';
 
 /// Buka sheet bayar sekaligus. Mengembalikan [ActionResult] bila sukses.
@@ -56,12 +58,27 @@ Future<ActionResult?> showEntryMultiPaySheet(
             },
           ),
           Obx(
-            () => AppButton(
-              label: 'Catat pembayaran',
-              icon: Icons.check,
-              expanded: true,
-              loading: saving.value,
-              onPressed: () => formKey.currentState?.submit(),
+            () => Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Batal',
+                    variant: AppButtonVariant.ghost,
+                    onPressed: saving.value
+                        ? null
+                        : () => Navigator.pop(sheetContext),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppButton(
+                    label: 'Catat pembayaran',
+                    icon: Icons.check,
+                    loading: saving.value,
+                    onPressed: () => formKey.currentState?.submit(),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -184,28 +201,14 @@ class _MultiPayFormState extends State<_MultiPayForm> {
         Row(
           children: [
             Expanded(
-              child: DropdownButtonFormField<int>(
-                key: ValueKey(_periods),
-                initialValue: _periods,
-                isExpanded: true,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-                decoration: const InputDecoration(
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                ),
-                items: [
+              child: AppSelect<int>(
+                value: _periods,
+                label: 'Jumlah periode',
+                options: [
                   for (var count = 1; count <= _left; count++)
-                    DropdownMenuItem(
-                      value: count,
-                      child: Text('$count periode'),
-                    ),
+                    AppSegmentedOption(value: count, label: '$count periode'),
                 ],
-                onChanged: widget.saving.value ? null : _selectPeriods,
+                onChanged: widget.saving.value ? (_) {} : _selectPeriods,
               ),
             ),
             const SizedBox(width: 8),
@@ -244,7 +247,7 @@ class _MultiPayFormState extends State<_MultiPayForm> {
           controller: _total,
           currency: widget.entry.currency,
           hasError: _totalInvalid,
-          fontSize: 20,
+          fontSize: 15,
           onChanged: (_) {
             setState(() => _totalInvalid = false);
             widget.errorText.value = null;

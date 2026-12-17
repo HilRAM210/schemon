@@ -21,9 +21,12 @@ import '../widgets/type_icon.dart';
 
 /// Pesan sukses dari API setelah catatan disimpan atau dihapus.
 class HistoryDetailOutcome {
-  const HistoryDetailOutcome(this.message);
+  const HistoryDetailOutcome(this.message, this.entry);
 
   final String message;
+
+  /// Entri hasil perubahan, dipakai untuk menyegarkan sheet detail.
+  final Entry? entry;
 }
 
 Future<HistoryDetailOutcome?> showEntryHistorySheet(
@@ -200,7 +203,8 @@ class _HistoryFormState extends State<_HistoryForm> {
       );
       if (!mounted) return;
       widget.saving.value = false;
-      Navigator.of(context).pop(HistoryDetailOutcome(result.message));
+      Navigator.of(context)
+          .pop(HistoryDetailOutcome(result.message, result.entry));
     } on ApiException catch (error) {
       if (mounted) widget.errorText.value = error.message;
     } catch (_) {
@@ -232,7 +236,8 @@ class _HistoryFormState extends State<_HistoryForm> {
       final result = await widget.actions.deleteHistory(widget.item);
       if (!mounted) return;
       widget.deleting.value = false;
-      Navigator.of(context).pop(HistoryDetailOutcome(result.message));
+      Navigator.of(context)
+          .pop(HistoryDetailOutcome(result.message, result.entry));
     } on ApiException catch (error) {
       if (mounted) widget.errorText.value = error.message;
     } catch (_) {

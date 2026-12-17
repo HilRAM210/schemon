@@ -264,6 +264,7 @@ void main() {
       entriesService,
       _StubTypes(),
       _StubDashboard(),
+      historyService,
     );
     actions = EntryActionsController(
       entriesService,

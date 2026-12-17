@@ -663,22 +663,68 @@
       },
       "delete": {
         "tags": ["Entries"],
-        "summary": "Hapus jadwal",
-        "description": "Riwayat pembayaran ikut terhapus (cascade).",
+        "summary": "Hapus jadwal (bisa diurungkan)",
+        "description": "SOFT DELETE: jadwal + riwayat disembunyikan dari semua tampilan tetapi masih utuh. **Bisa diurungkan** dalam 24 jam lewat `POST /v1/entries/{id}/restore`; setelah itu dibuang permanen oleh worker (paritas \"Bisa diurungkan tepat setelahnya\" di prototype).",
         "responses": {
           "200": {
-            "description": "Jadwal terhapus",
+            "description": "Jadwal dihapus (masih bisa diurungkan)",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["message", "restoreUntil"],
+                      "properties": {
+                        "message": { "type": "string", "examples": ["Jadwal dihapus, bisa diurungkan"] },
+                        "restoreUntil": { "type": "string", "format": "date-time", "description": "Batas waktu restore (24 jam sejak dihapus)" }
+                      }
+                    }
+                  }
                 }
               }
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/entries/{id}/restore": {
+      "post": {
+        "tags": ["Entries"],
+        "summary": "Urungkan penghapusan jadwal",
+        "description": "Memulihkan jadwal yang dihapus beserta SELURUH riwayatnya (paritas snapshot undo prototype). Hanya berlaku dalam 24 jam sejak dihapus.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jadwal dikembalikan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["entry", "message"],
+                      "properties": {
+                        "entry": { "$ref": "#/components/schemas/Entry" },
+                        "message": { "type": "string", "examples": ["Jadwal dikembalikan"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": {
+            "description": "Tidak ditemukan, tidak dalam keadaan terhapus, atau jendela 24 jam sudah lewat",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
         }
       }
     },
@@ -1509,7 +1555,10 @@
           "active": { "type": "boolean" },
           "hint": { "type": ["string", "null"], "maxLength": 100 },
           "sortOrder": { "type": "integer" },
-          "usageCount": { "type": "integer", "description": "Jumlah jadwal yang memakai tipe ini" }
+          "usageCount": {
+            "type": "integer",
+            "description": "Jumlah jadwal AKTIF yang memakai tipe ini (jadwal yang sedang terhapus di jendela undo tidak dihitung). Catatan: aksi yang dikunci (409 TYPE_IN_USE / TYPE_LOCKED) tetap memperhitungkan jadwal yang sedang terhapus selama masih bisa dikembalikan."
+          }
         }
       },
       "TypeInput": {
@@ -1578,6 +1627,23 @@
           "autoSkip": { "type": ["string", "null"], "format": "date", "description": "Periode yang menunggu konfirmasi manual" },
           "status": { "type": "string", "enum": ["overdue", "today", "soon", "upcoming", "done"], "description": "Status turunan" },
           "openAmount": { "type": "boolean", "description": "true = mode open tanpa nominal (tampil \"Terbuka\")" },
+          "skips": {
+            "type": "array",
+            "description": "Periode yang dilewati (tampilan \"Dilewati\"), terbaru dulu — UI biasanya menampilkan maks 2 baris",
+            "items": {
+              "type": "object",
+              "required": ["id", "period", "date"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "period": { "type": "string", "format": "date", "description": "Periode yang dilewati" },
+                "date": { "type": "string", "format": "date", "description": "Tanggal saat dilewati" }
+              }
+            }
+          },
+          "canUndoSkip": {
+            "type": "boolean",
+            "description": "true = tombol \"Batalkan\" pada baris Dilewati teratas boleh ditampilkan (skip terbaru, jadwal belum dihentikan, dan masih tepat setelah periode itu). Aksi: DELETE /v1/entries/{id}/skip"
+          },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },
           "type": { "$ref": "#/components/schemas/TypeSummary" }
