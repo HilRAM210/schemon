@@ -11,6 +11,7 @@ import '../../controllers/dashboard_controller.dart';
 import '../../controllers/entries_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/notifications_controller.dart';
+import '../../controllers/shell_controller.dart';
 import '../../controllers/types_controller.dart';
 import '../dashboard/dashboard_page.dart';
 import '../entries/entries_page.dart';
@@ -31,6 +32,8 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
   bool _refreshing = false;
+  late final ShellController _shell = Get.find<ShellController>();
+  late final Worker _tabWorker;
   late final EntriesController _entries = Get.find<EntriesController>();
   late final TypesController _types = Get.find<TypesController>();
   late final DashboardController _dashboard = Get.find<DashboardController>();
@@ -44,11 +47,31 @@ class _MainShellState extends State<MainShell> {
     const HomePage(),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    // Tab juga bisa dipindah dari luar (mis. deep-link notifikasi).
+    _tabWorker = ever<int>(_shell.tabIndex, (index) {
+      if (index != _selectedIndex && mounted) {
+        setState(() => _selectedIndex = index);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabWorker.dispose();
+    super.dispose();
+  }
+
   Future<void> _createEntry() async {
     await showEntryFormSheet(context, controller: _entries);
   }
 
-  void _select(int index) => setState(() => _selectedIndex = index);
+  void _select(int index) {
+    if (_selectedIndex != index) setState(() => _selectedIndex = index);
+    _shell.selectTab(index);
+  }
 
   /// Buka tab Jadwal dengan filter preset dari pintasan statistik Beranda.
   void _openSchedules(String status, String direction) {
@@ -86,6 +109,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    _shell.hostContext = context;
     return Scaffold(
       body: SafeArea(
         bottom: false,

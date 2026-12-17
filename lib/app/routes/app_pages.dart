@@ -8,6 +8,7 @@ import '../../controllers/calendar_controller.dart';
 import '../../controllers/dashboard_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/notifications_controller.dart';
+import '../../controllers/shell_controller.dart';
 import '../../controllers/entries_controller.dart';
 import '../../controllers/entry_actions_controller.dart';
 import '../../controllers/types_controller.dart';
@@ -57,6 +58,7 @@ class AppPages {
         if (!Get.isRegistered<HistoryService>()) {
           Get.put<HistoryService>(HistoryService(Get.find()), permanent: true);
         }
+        Get.put<ShellController>(ShellController());
         Get.put<DashboardController>(DashboardController(Get.find()));
         Get.put<CalendarController>(CalendarController(Get.find()));
         Get.put<EntriesController>(

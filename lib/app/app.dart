@@ -1,18 +1,23 @@
 /// Root widget aplikasi beserta dependency global GetX.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/notifications_controller.dart';
+import '../controllers/shell_controller.dart';
 import '../services/api_client.dart';
 import '../services/db_service.dart';
 import '../services/auth_service.dart';
+import '../services/deep_link_service.dart';
 import '../services/notification_service.dart';
 import '../services/token_storage.dart';
 import '../services/user_service.dart';
+import 'notification_deep_link.dart';
 import 'routes/app_pages.dart';
-import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 import '../utils/constants.dart';
 import '../views/widgets/app_banner.dart';
@@ -75,12 +80,33 @@ class InitialBinding extends Bindings {
     final notifications = Get.find<NotificationService>();
     notifications.hasSession = () =>
         Get.find<AuthController>().status.value == AuthStatus.authenticated;
-    notifications.onForegroundMessage = (message) {
-      final context = Get.context;
-      if (context != null) showAppBanner(context, message: message);
+    notifications.onForegroundMessage = (message, kind, entryId) {
+      final host = Get.isRegistered<ShellController>()
+          ? Get.find<ShellController>().hostContext
+          : null;
+      if (host != null && host.mounted) {
+        showAppBanner(
+          host,
+          message: message,
+          onTap: () => handleNotificationTap(kind, entryId),
+        );
+      }
+      // Push masuk (batch, otomatis, atau pengingat langsung) menambah antrian
+      // di server: segarkan badge & daftar tanpa menunggu buka sheet.
+      if (Get.isRegistered<NotificationsController>()) {
+        unawaited(Get.find<NotificationsController>().load());
+      }
     };
-    // Rute detail jadwal (schemon://entry/<entryId>) menyusul di fase 2;
-    // sementara semua tap notifikasi diarahkan ke beranda.
-    notifications.onTap = (kind, entryId) => Get.offAllNamed(AppRoutes.home);
+    // Tap notifikasi membuka Detail Jadwal; ringkasan keterlambatan tanpa
+    // jadwal pindah ke tab Jadwal filter "Terlambat".
+    notifications.onTap = handleNotificationTap;
+
+    // Tautan schemon://entry/<id> dari luar (intent Android).
+    unawaited(
+      DeepLinkService().listen((link) {
+        final target = parseDeepLink(link);
+        if (target != null) handleNotificationTap(target.$1, target.$2);
+      }),
+    );
   }
 }

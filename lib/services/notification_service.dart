@@ -47,8 +47,10 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
 
-  /// Dipanggil untuk banner in-app saat pesan tampil di foreground.
-  void Function(String message)? onForegroundMessage;
+  /// Dipanggil untuk banner in-app saat pesan tampil di foreground beserta
+  /// tujuan deep-link-nya (`kind`, `entryId`).
+  void Function(String message, String kind, String? entryId)?
+  onForegroundMessage;
 
   /// Status sesi; menentukan apakah device perlu didaftarkan/dihapus.
   bool Function()? hasSession;
@@ -160,6 +162,9 @@ class NotificationService {
   void _onForegroundMessage(RemoteMessage message) {
     final body = message.notification?.body ?? '';
     final title = message.notification?.title ?? kAppName;
+    final kind = message.data['kind']?.toString() ?? 'reminder';
+    final rawEntry = message.data['entryId']?.toString();
+    final entryId = (rawEntry == null || rawEntry.isEmpty) ? null : rawEntry;
 
     // Sistem tidak menampilkan tray notifikasi saat foreground, jadi tampilkan
     // sendiri lewat notifikasi lokal, lalu banner in-app.
@@ -178,7 +183,7 @@ class NotificationService {
       ),
       payload: _payloadOf(message.data),
     );
-    if (body.isNotEmpty) onForegroundMessage?.call(body);
+    if (body.isNotEmpty) onForegroundMessage?.call(body, kind, entryId);
   }
 
   void _onLocalNotificationTap(NotificationResponse response) {
