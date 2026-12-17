@@ -130,91 +130,101 @@ class _SheetShellState extends State<_SheetShell>
             color: theme.colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragUpdate: _onDragUpdate,
-                onVerticalDragEnd: _onDragEnd,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 10),
-                    Container(
-                      width: 40,
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    if (widget.title != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.title!,
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.3,
-                                    ),
-                                  ),
-                                  if (widget.subtitleWidget != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: widget.subtitleWidget!,
-                                    )
-                                  else if (widget.subtitle != null)
-                                    Text(
-                                      widget.subtitle!,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            fontSize: 12.5,
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            if (widget.headerAction != null) ...[
-                              widget.headerAction!,
-                              const SizedBox(width: 2),
-                            ],
-                            IconButton(
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: const Icon(Icons.close),
-                            ),
-                          ],
+          // Permukaan sheet tetap mengisi sampai tepi bawah, tetapi isi dan
+          // footer dijauhkan dari navigation bar sistem (mis. 3-button nav).
+          // Saat keyboard muncul padding bawah MediaQuery menjadi 0 sehingga
+          // tidak dobel dengan padding viewInsets di luar.
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: _onDragUpdate,
+                  onVerticalDragEnd: _onDragEnd,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 10),
+                      Container(
+                        width: 40,
+                        height: 4.5,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                  child: widget.child,
-                ),
-              ),
-              if (widget.footer != null)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: theme.colorScheme.outlineVariant),
-                    ),
+                      if (widget.title != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      widget.title!,
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.3,
+                                          ),
+                                    ),
+                                    if (widget.subtitleWidget != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: widget.subtitleWidget!,
+                                      )
+                                    else if (widget.subtitle != null)
+                                      Text(
+                                        widget.subtitle!,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              fontSize: 12.5,
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (widget.headerAction != null) ...[
+                                widget.headerAction!,
+                                const SizedBox(width: 2),
+                              ],
+                              IconButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-                  child: widget.footer,
                 ),
-            ],
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                    child: widget.child,
+                  ),
+                ),
+                if (widget.footer != null)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                    ),
+                    child: widget.footer,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

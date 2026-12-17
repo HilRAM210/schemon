@@ -615,7 +615,18 @@ class _EntryFormState extends State<_EntryForm> {
                   onChanged: _mode == EntryMode.open
                       ? null
                       : (value) => setState(() {
+                          final converted = convertAmountInput(
+                            _amount.text,
+                            _currency,
+                            value,
+                          );
                           _currency = value;
+                          _amount.value = TextEditingValue(
+                            text: converted,
+                            selection: TextSelection.collapsed(
+                              offset: converted.length,
+                            ),
+                          );
                           _amountInvalid = false;
                           widget.errorText.value = null;
                         }),

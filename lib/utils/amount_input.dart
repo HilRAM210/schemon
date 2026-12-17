@@ -24,6 +24,13 @@ double parseAmountInput(String text, Currency currency) {
       : (double.tryParse(raw.replaceAll(',', '.')) ?? 0);
 }
 
+/// Ubah teks nominal dari format [from] ke format [to] tanpa mengubah nilai:
+/// `10.000` (IDR) menjadi `10000,00` (USD), dan sebaliknya kembali `10.000`.
+String convertAmountInput(String text, Currency from, Currency to) {
+  if (from == to) return text;
+  return formatAmountInput(parseAmountInput(text, from), to);
+}
+
 /// Input IDR: hanya angka, maksimal 12 digit, diformat dengan pemisah ribuan.
 class ThousandsInputFormatter extends TextInputFormatter {
   final NumberFormat _format = NumberFormat.decimalPattern('id_ID');

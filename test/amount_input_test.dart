@@ -28,6 +28,35 @@ void main() {
     });
   });
 
+  group('convertAmountInput', () {
+    test('IDR ke USD mempertahankan nilai dan memformat desimal koma', () {
+      expect(
+        convertAmountInput('10.000', Currency.idr, Currency.usd),
+        '10000,00',
+      );
+      expect(
+        convertAmountInput('1.250.000', Currency.idr, Currency.usd),
+        '1250000,00',
+      );
+    });
+
+    test('USD ke IDR kembali memakai pemisah ribuan', () {
+      expect(
+        convertAmountInput('10000,00', Currency.usd, Currency.idr),
+        '10.000',
+      );
+      expect(convertAmountInput('20,50', Currency.usd, Currency.idr), '21');
+    });
+
+    test('kurs sama atau teks kosong tidak mengubah isi', () {
+      expect(
+        convertAmountInput('10.000', Currency.idr, Currency.idr),
+        '10.000',
+      );
+      expect(convertAmountInput('', Currency.idr, Currency.usd), '');
+    });
+  });
+
   group('formatter input', () {
     test('ThousandsInputFormatter memformat ribuan dan membatasi 12 digit', () {
       final formatter = ThousandsInputFormatter();
