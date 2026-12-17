@@ -212,12 +212,14 @@ class _MultiPayFormState extends State<_MultiPayForm> {
               ),
             ),
             const SizedBox(width: 8),
-            AppButton(
-              label: 'Lunasi semua',
-              variant: AppButtonVariant.secondary,
-              onPressed: widget.saving.value
-                  ? null
-                  : () => _selectPeriods(_left),
+            Flexible(
+              child: AppButton(
+                label: 'Lunasi semua',
+                variant: AppButtonVariant.secondary,
+                onPressed: widget.saving.value
+                    ? null
+                    : () => _selectPeriods(_left),
+              ),
             ),
           ],
         ),

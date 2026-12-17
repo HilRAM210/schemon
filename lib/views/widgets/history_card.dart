@@ -140,26 +140,32 @@ class HistoryCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    formatAmount(item.amount, item.currency.wire),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: income
-                          ? palette.success
-                          : theme.colorScheme.onSurface,
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        formatAmount(item.amount, item.currency.wire),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: income
+                              ? palette.success
+                              : theme.colorScheme.onSurface,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  AppPillChip(
-                    label: income ? 'Diterima' : 'Dibayar',
-                    variant: PillChipVariant.success,
-                    icon: Icons.check,
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    AppPillChip(
+                      label: income ? 'Diterima' : 'Dibayar',
+                      variant: PillChipVariant.success,
+                      icon: Icons.check,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

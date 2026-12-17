@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
+import '../widgets/app_content_width.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/google_g.dart';
 
@@ -53,97 +54,103 @@ class LoginPage extends StatelessWidget {
             ),
             SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                children: [
-                  const SizedBox(height: 56),
-                  const AppLogo(size: 88, radius: 24),
-                  const SizedBox(height: 22),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        'Schemon',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.light.primarySoft,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'beta',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: AppColors.light.primary,
-                            fontWeight: FontWeight.w700,
+              child: AppContentWidth(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 56),
+                    const AppLogo(size: 88, radius: 24),
+                    const SizedBox(height: 22),
+                    // Satu unit yang mengecil utuh bila skala teks besar.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            'Schemon',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.light.primarySoft,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'beta',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: AppColors.light.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Pengingat keuangan yang tenang dan teratur, '
-                    'untuk tagihan, langganan, cicilan, dan gaji.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 15,
-                      height: 1.5,
-                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                  const SizedBox(height: 32),
-                  const _FeatureRow(
-                    icon: Icons.category_outlined,
-                    text:
-                        'Semua tagihan, langganan, cicilan, dan pemasukan '
-                        'di satu tempat.',
-                  ),
-                  const SizedBox(height: 18),
-                  const _FeatureRow(
-                    icon: Icons.notifications_active_outlined,
-                    text:
-                        'Pengingat sebelum jatuh tempo, dengan status yang '
-                        'mudah dibaca.',
-                  ),
-                  const SizedBox(height: 18),
-                  const _FeatureRow(
-                    icon: Icons.undo,
-                    text:
-                        'Salah langkah? Hapus dan tandai bayar bisa '
-                        'diurungkan.',
-                  ),
-                  const SizedBox(height: 48),
-                  Obx(
-                    () => SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: auth.isLoading.value
-                          ? const Center(child: CircularProgressIndicator())
-                          : _GoogleButton(onPressed: handleSignIn),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Pengingat keuangan yang tenang dan teratur, '
+                      'untuk tagihan, langganan, cicilan, dan gaji.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 15,
+                        height: 1.5,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Masuk untuk mencadangkan jadwal dan memakainya di '
-                    'perangkat lain.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
+                    const SizedBox(height: 32),
+                    const _FeatureRow(
+                      icon: Icons.category_outlined,
+                      text:
+                          'Semua tagihan, langganan, cicilan, dan pemasukan '
+                          'di satu tempat.',
                     ),
-                  ),
-                  const SizedBox(height: 28),
-                ],
+                    const SizedBox(height: 18),
+                    const _FeatureRow(
+                      icon: Icons.notifications_active_outlined,
+                      text:
+                          'Pengingat sebelum jatuh tempo, dengan status yang '
+                          'mudah dibaca.',
+                    ),
+                    const SizedBox(height: 18),
+                    const _FeatureRow(
+                      icon: Icons.undo,
+                      text:
+                          'Salah langkah? Hapus dan tandai bayar bisa '
+                          'diurungkan.',
+                    ),
+                    const SizedBox(height: 48),
+                    Obx(
+                      () => SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: auth.isLoading.value
+                            ? const Center(child: CircularProgressIndicator())
+                            : _GoogleButton(onPressed: handleSignIn),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Masuk untuk mencadangkan jadwal dan memakainya di '
+                      'perangkat lain.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                  ],
+                ),
               ),
             ),
           ],
@@ -221,12 +228,17 @@ class _GoogleButton extends StatelessWidget {
           children: [
             const GoogleG(size: 20),
             const SizedBox(width: 12),
-            Text(
-              'Masuk dengan Google',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF1F1F1F),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Masuk dengan Google',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1F1F1F),
+                  ),
+                ),
               ),
             ),
           ],

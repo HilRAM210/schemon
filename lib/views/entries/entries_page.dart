@@ -14,6 +14,7 @@ import '../../models/enums.dart';
 import '../../models/history_item.dart';
 import '../../utils/date_helper.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_content_width.dart';
 import '../widgets/app_segmented.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
@@ -21,6 +22,7 @@ import '../widgets/empty_illustration.dart';
 import '../widgets/entry_card.dart';
 import '../widgets/history_card.dart';
 import '../widgets/pressable.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/state_view.dart';
 import '../widgets/swap_fade.dart';
 import 'entry_detail_sheet.dart';
@@ -84,315 +86,323 @@ class _EntriesPageState extends State<EntriesPage> {
     return SafeArea(
       // Stretch: blok judul yang mengecil mengikuti teks tidak boleh
       // terdorong ke tengah oleh crossAxisAlignment default.
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Jadwal',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                Text(
-                  'Semua jadwalmu di satu tempat.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 12.5,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: AppTextField(
-                    controller: _searchField,
-                    maxLength: 60,
-                    hintText: 'Cari jadwal',
-                    prefixIcon: const Icon(Icons.search, size: 17),
-                    suffixIcon: Obx(
-                      () => controller.hasQuery.value
-                          ? SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: IconButton(
-                                padding: EdgeInsets.zero,
-                                iconSize: 16,
-                                tooltip: 'Hapus pencarian',
-                                onPressed: () {
-                                  _searchField.clear();
-                                  controller.clearSearch();
-                                },
-                                icon: const Icon(Icons.close),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+      child: AppContentWidth(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Jadwal',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
                     ),
-                    onChanged: controller.setSearch,
                   ),
-                ),
-                const SizedBox(width: 10),
-                Obx(() {
-                  final filterCount =
-                      (controller.selectedTypeIds.isNotEmpty ? 1 : 0) +
-                      (controller.status.value != 'all' ? 1 : 0) +
-                      (controller.direction.value != 'all' ? 1 : 0) +
-                      (controller.sort.value != 'due' ? 1 : 0);
-                  return _FilterButton(
-                    active: filterCount > 0,
-                    count: filterCount,
-                    onTap: () => _openFilters(context, controller),
-                  );
-                }),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Obx(
-              () => AppSegmented<String>(
-                compact: true,
-                options: [
-                  for (final option in _quickFilters)
-                    AppSegmentedOption(value: option.id, label: option.label),
+                  Text(
+                    'Semua jadwalmu di satu tempat.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
-                selected: _activeQuickFilter(controller),
-                onChanged: (id) {
-                  final option = _quickFilters.firstWhere((o) => o.id == id);
-                  _searchField.clear();
-                  controller.applyQuickFilter(option.status);
-                },
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
-            child: Obx(() {
-              final isHistory = controller.isHistory;
-              final options = isHistory
-                  ? historySortFilterOptions
-                  : sortFilterOptions;
-              final sortLabel = options
-                  .firstWhere((o) => o.id == controller.sort.value)
-                  .label;
-              return Row(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Row(
                 children: [
                   Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        children: [
-                          TextSpan(
-                            text:
-                                '${controller.total.value} '
-                                '${isHistory ? 'riwayat' : 'jadwal'}, urut ',
+                    child: AppTextField(
+                      controller: _searchField,
+                      maxLength: 60,
+                      hintText: 'Cari jadwal',
+                      prefixIcon: const Icon(Icons.search, size: 17),
+                      suffixIcon: Obx(
+                        () => controller.hasQuery.value
+                            ? SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: IconButton(
+                                  padding: EdgeInsets.zero,
+                                  iconSize: 16,
+                                  tooltip: 'Hapus pencarian',
+                                  onPressed: () {
+                                    _searchField.clear();
+                                    controller.clearSearch();
+                                  },
+                                  icon: const Icon(Icons.close),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      onChanged: controller.setSearch,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Obx(() {
+                    final filterCount =
+                        (controller.selectedTypeIds.isNotEmpty ? 1 : 0) +
+                        (controller.status.value != 'all' ? 1 : 0) +
+                        (controller.direction.value != 'all' ? 1 : 0) +
+                        (controller.sort.value != 'due' ? 1 : 0);
+                    return _FilterButton(
+                      active: filterCount > 0,
+                      count: filterCount,
+                      onTap: () => _openFilters(context, controller),
+                    );
+                  }),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Obx(
+                () => AppSegmented<String>(
+                  compact: true,
+                  options: [
+                    for (final option in _quickFilters)
+                      AppSegmentedOption(value: option.id, label: option.label),
+                  ],
+                  selected: _activeQuickFilter(controller),
+                  onChanged: (id) {
+                    final option = _quickFilters.firstWhere((o) => o.id == id);
+                    _searchField.clear();
+                    controller.applyQuickFilter(option.status);
+                  },
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
+              child: Obx(() {
+                final isHistory = controller.isHistory;
+                final options = isHistory
+                    ? historySortFilterOptions
+                    : sortFilterOptions;
+                final sortLabel = options
+                    .firstWhere((o) => o.id == controller.sort.value)
+                    .label;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
-                          TextSpan(
-                            text: sortLabel,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: theme.colorScheme.onSurface,
+                          children: [
+                            TextSpan(
+                              text:
+                                  '${controller.total.value} '
+                                  '${isHistory ? 'riwayat' : 'jadwal'}, urut ',
                             ),
+                            TextSpan(
+                              text: sortLabel,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (controller.isFiltered)
+                      GestureDetector(
+                        onTap: () {
+                          _searchField.clear();
+                          controller.clearFilters();
+                        },
+                        child: Text(
+                          'Hapus filter',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.primary,
                           ),
+                        ),
+                      ),
+                  ],
+                );
+              }),
+            ),
+            Expanded(
+              child: Obx(() {
+                final listEmpty = controller.isHistory
+                    ? controller.historyItems.isEmpty
+                    : controller.entries.isEmpty;
+                final loading = controller.isLoading.value;
+                final stale = controller.dataStale;
+                final epoch = controller.listEpoch.value;
+                if (controller.errorMessage.value != null && listEmpty) {
+                  return SwapFade(
+                    tag: 'error',
+                    epoch: epoch,
+                    child: StateView.error(
+                      controller.errorMessage.value!,
+                      onRetry: controller.load,
+                    ),
+                  );
+                }
+                if (listEmpty && (loading || stale)) {
+                  // Data belum sesuai filter aktif: jangan tampilkan empty state
+                  // yang menyesatkan.
+                  return SwapFade(
+                    tag: 'loading',
+                    epoch: epoch,
+                    child: ListView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      children: [
+                        for (var i = 0; i < 6; i++) const SkeletonEntryCard(),
+                      ],
+                    ),
+                  );
+                }
+                if (listEmpty) {
+                  return SwapFade(
+                    tag: 'empty',
+                    epoch: epoch,
+                    child: RefreshIndicator(
+                      onRefresh: controller.load,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          const SizedBox(height: 40),
+                          if (controller.isHistory)
+                            _EmptyHistory(
+                              filtered: controller.isFiltered,
+                              onClear: () {
+                                _searchField.clear();
+                                controller.clearFilters();
+                              },
+                            )
+                          else
+                            _EmptySchedule(
+                              filtered: controller.isFiltered,
+                              onClear: () {
+                                _searchField.clear();
+                                controller.clearFilters();
+                              },
+                              onAdd: () => showEntryFormSheet(
+                                context,
+                                controller: controller,
+                              ),
+                            ),
+                          if (_showDoneHint(controller))
+                            _DoneHint(controller: controller),
                         ],
                       ),
                     ),
-                  ),
-                  if (controller.isFiltered)
-                    GestureDetector(
-                      onTap: () {
-                        _searchField.clear();
-                        controller.clearFilters();
-                      },
-                      child: Text(
-                        'Hapus filter',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            }),
-          ),
-          Expanded(
-            child: Obx(() {
-              final listEmpty = controller.isHistory
-                  ? controller.historyItems.isEmpty
-                  : controller.entries.isEmpty;
-              final loading = controller.isLoading.value;
-              final stale = controller.dataStale;
-              final epoch = controller.listEpoch.value;
-              if (controller.errorMessage.value != null && listEmpty) {
+                  );
+                }
+
+                final rows = _buildRows();
+                final hasError = controller.errorMessage.value != null;
+                final flashId = controller.flashEntryId.value;
                 return SwapFade(
-                  tag: 'error',
+                  tag: 'list',
                   epoch: epoch,
-                  child: StateView.error(
-                    controller.errorMessage.value!,
-                    onRetry: controller.load,
-                  ),
-                );
-              }
-              if (listEmpty && (loading || stale)) {
-                // Data belum sesuai filter aktif: jangan tampilkan empty state
-                // yang menyesatkan.
-                return SwapFade(
-                  tag: 'loading',
-                  epoch: epoch,
-                  child: StateView.loading(),
-                );
-              }
-              if (listEmpty) {
-                return SwapFade(
-                  tag: 'empty',
-                  epoch: epoch,
-                  child: RefreshIndicator(
-                    onRefresh: controller.load,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
+                  child: AnimatedOpacity(
+                    // Konten lama diredupkan selama hasil filter baru dimuat.
+                    opacity: stale && loading ? 0.55 : 1,
+                    duration: const Duration(milliseconds: 140),
+                    child: Stack(
                       children: [
-                        const SizedBox(height: 40),
-                        if (controller.isHistory)
-                          _EmptyHistory(
-                            filtered: controller.isFiltered,
-                            onClear: () {
-                              _searchField.clear();
-                              controller.clearFilters();
+                        RefreshIndicator(
+                          onRefresh: controller.load,
+                          child: ListView.builder(
+                            controller: _scroll,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                            itemCount:
+                                rows.length +
+                                (hasError ? 1 : 0) +
+                                2, // footer pagination + hint selesai
+                            itemBuilder: (context, index) {
+                              if (hasError && index == 0) {
+                                return _InlineError(
+                                  message: controller.errorMessage.value!,
+                                );
+                              }
+                              final rowIndex = index - (hasError ? 1 : 0);
+                              if (rowIndex == rows.length) {
+                                return _Pager(controller: controller);
+                              }
+                              if (rowIndex == rows.length + 1) {
+                                return _showDoneHint(controller)
+                                    ? _DoneHint(controller: controller)
+                                    : const SizedBox.shrink();
+                              }
+                              return _buildRow(
+                                context,
+                                rows[rowIndex],
+                                rowIndex,
+                                flashId,
+                              );
                             },
-                          )
-                        else
-                          _EmptySchedule(
-                            filtered: controller.isFiltered,
-                            onClear: () {
-                              _searchField.clear();
-                              controller.clearFilters();
-                            },
-                            onAdd: () => showEntryFormSheet(
-                              context,
-                              controller: controller,
+                          ),
+                        ),
+                        Positioned(
+                          right: 16,
+                          bottom: 16,
+                          child: AnimatedScale(
+                            duration: const Duration(milliseconds: 200),
+                            scale: _showTop ? 1 : 0.6,
+                            child: AnimatedOpacity(
+                              duration: const Duration(milliseconds: 200),
+                              opacity: _showTop ? 1 : 0,
+                              child: IgnorePointer(
+                                ignoring: !_showTop,
+                                child: Pressable(
+                                  onTap: () => _scroll.animateTo(
+                                    0,
+                                    duration: const Duration(milliseconds: 350),
+                                    curve: Curves.easeOut,
+                                  ),
+                                  child: Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.surface,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: theme.colorScheme.outlineVariant,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x0A0F172A),
+                                          blurRadius: 16,
+                                          offset: Offset(0, 5),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      Icons.arrow_upward,
+                                      size: 18,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        if (_showDoneHint(controller))
-                          _DoneHint(controller: controller),
+                        ),
                       ],
                     ),
                   ),
                 );
-              }
-
-              final rows = _buildRows();
-              final hasError = controller.errorMessage.value != null;
-              final flashId = controller.flashEntryId.value;
-              return SwapFade(
-                tag: 'list',
-                epoch: epoch,
-                child: AnimatedOpacity(
-                  // Konten lama diredupkan selama hasil filter baru dimuat.
-                  opacity: stale && loading ? 0.55 : 1,
-                  duration: const Duration(milliseconds: 140),
-                  child: Stack(
-                    children: [
-                      RefreshIndicator(
-                        onRefresh: controller.load,
-                        child: ListView.builder(
-                          controller: _scroll,
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                          itemCount:
-                              rows.length +
-                              (hasError ? 1 : 0) +
-                              2, // footer pagination + hint selesai
-                          itemBuilder: (context, index) {
-                            if (hasError && index == 0) {
-                              return _InlineError(
-                                message: controller.errorMessage.value!,
-                              );
-                            }
-                            final rowIndex = index - (hasError ? 1 : 0);
-                            if (rowIndex == rows.length) {
-                              return _Pager(controller: controller);
-                            }
-                            if (rowIndex == rows.length + 1) {
-                              return _showDoneHint(controller)
-                                  ? _DoneHint(controller: controller)
-                                  : const SizedBox.shrink();
-                            }
-                            return _buildRow(
-                              context,
-                              rows[rowIndex],
-                              rowIndex,
-                              flashId,
-                            );
-                          },
-                        ),
-                      ),
-                      Positioned(
-                        right: 16,
-                        bottom: 16,
-                        child: AnimatedScale(
-                          duration: const Duration(milliseconds: 200),
-                          scale: _showTop ? 1 : 0.6,
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 200),
-                            opacity: _showTop ? 1 : 0,
-                            child: IgnorePointer(
-                              ignoring: !_showTop,
-                              child: Pressable(
-                                onTap: () => _scroll.animateTo(
-                                  0,
-                                  duration: const Duration(milliseconds: 350),
-                                  curve: Curves.easeOut,
-                                ),
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.surface,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: theme.colorScheme.outlineVariant,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x0A0F172A),
-                                        blurRadius: 16,
-                                        offset: Offset(0, 5),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    Icons.arrow_upward,
-                                    size: 18,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }

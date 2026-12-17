@@ -158,7 +158,7 @@ class _Segment<T> extends StatelessWidget {
                 child: Text(
                   option.label,
                   maxLines: 1,
-                  overflow: TextOverflow.clip,
+                  overflow: TextOverflow.ellipsis,
                   softWrap: false,
                 ),
               ),

@@ -17,6 +17,7 @@ import '../../utils/formatters.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_content_width.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_pill_chip.dart';
 import '../widgets/app_segmented.dart';
@@ -36,81 +37,91 @@ class HomePage extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Obx(() {
-          if (home.isLoading.value && home.user.value == null) {
-            return ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              children: [
-                Skeleton(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      SkeletonLine(width: 120, height: 14),
-                      SizedBox(height: 8),
-                      SkeletonLine(width: 200, height: 22),
-                    ],
+        child: AppContentWidth(
+          child: RefreshIndicator(
+            onRefresh: home.load,
+            child: Obx(() {
+              if (home.isLoading.value && home.user.value == null) {
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
                   ),
-                ),
-                const SizedBox(height: 20),
-                const SkeletonProfileCard(),
-                const SizedBox(height: 12),
-                const SkeletonStatsCard(),
-                const SizedBox(height: 12),
-                const Skeleton(
-                  child: SkeletonBox(
-                    width: double.infinity,
-                    height: 120,
-                    radius: 16,
+                  children: [
+                    Skeleton(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          SkeletonLine(width: 120, height: 14),
+                          SizedBox(height: 8),
+                          SkeletonLine(width: 200, height: 22),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const SkeletonProfileCard(),
+                    const SizedBox(height: 12),
+                    const SkeletonStatsCard(),
+                    const SizedBox(height: 12),
+                    const Skeleton(
+                      child: SkeletonBox(
+                        width: double.infinity,
+                        height: 120,
+                        radius: 16,
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              final error = home.errorMessage.value;
+              if (error != null && home.user.value == null) {
+                return StateView.error(error, onRetry: home.load);
+              }
+
+              final user = home.user.value;
+              final stats = home.stats.value;
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                children: [
+                  Text(
+                    'Pengaturan',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
                   ),
-                ),
-              ],
-            );
-          }
-
-          final error = home.errorMessage.value;
-          if (error != null && home.user.value == null) {
-            return StateView.error(error, onRetry: home.load);
-          }
-
-          final user = home.user.value;
-          final stats = home.stats.value;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-            children: [
-              Text(
-                'Pengaturan',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              Text(
-                'Atur Schemon sesuai kebutuhanmu.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 12.5,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const _SectionTitle('Profil'),
-              _ProfileCard(
-                user: user,
-                stats: stats,
-                controller: home,
-                onSignOut: () => _confirmSignOut(context),
-              ),
-              const SizedBox(height: 20),
-              const _SectionTitle('Tampilan'),
-              _AppearanceCard(controller: home, user: user),
-              const SizedBox(height: 20),
-              const _SectionTitle('Pengingat'),
-              _ReminderCard(controller: home, user: user),
-              const SizedBox(height: 20),
-              const _AppFooter(),
-            ],
-          );
-        }),
+                  Text(
+                    'Atur Schemon sesuai kebutuhanmu.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const _SectionTitle('Profil'),
+                  _ProfileCard(
+                    user: user,
+                    stats: stats,
+                    controller: home,
+                    onSignOut: () => _confirmSignOut(context),
+                  ),
+                  const SizedBox(height: 20),
+                  const _SectionTitle('Tampilan'),
+                  _AppearanceCard(controller: home, user: user),
+                  const SizedBox(height: 20),
+                  const _SectionTitle('Pengingat'),
+                  _ReminderCard(controller: home, user: user),
+                  const SizedBox(height: 20),
+                  const _AppFooter(),
+                ],
+              );
+            }),
+          ),
+        ),
       ),
     );
   }
@@ -671,12 +682,18 @@ class _AppearanceCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text(
-                  formatAmount(user?.usdRate ?? 0, 'IDR'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatAmount(user?.usdRate ?? 0, 'IDR'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -773,27 +790,31 @@ class _AppFooter extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        'Schemon',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          'Schemon',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Versi $kAppVersion',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 6),
+                        Text(
+                          'Versi $kAppVersion',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   Text(
                     'Pengingat keuangan yang tenang dan teratur.',

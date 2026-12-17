@@ -241,45 +241,52 @@ class _EntryCardState extends State<EntryCard>
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      isOpen
-                          ? Text(
-                              'Terbuka',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                fontStyle: FontStyle.italic,
-                                color: theme.colorScheme.onSurfaceVariant,
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        isOpen
+                            ? Text(
+                                'Terbuka',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  fontStyle: FontStyle.italic,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              )
+                            : FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: AmountText(
+                                  amount: widget.entry.amount,
+                                  currency: widget.entry.currency,
+                                  direction: widget.entry.direction,
+                                  signed: false,
+                                  prefix:
+                                      widget.entry.mode == EntryMode.estimate
+                                      ? '±'
+                                      : null,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
-                            )
-                          : AmountText(
-                              amount: widget.entry.amount,
-                              currency: widget.entry.currency,
-                              direction: widget.entry.direction,
-                              signed: false,
-                              prefix: widget.entry.mode == EntryMode.estimate
-                                  ? '±'
-                                  : null,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                      const SizedBox(height: 6),
-                      if (chipHidden)
-                        canAuto
-                            ? const StatusChip(kind: StatusChipKind.auto)
-                            : const SizedBox.shrink()
-                      else
-                        widget.entry.stopped != null
-                            ? const StatusChip(kind: StatusChipKind.stopped)
-                            : StatusChip.fromStatus(
-                                widget.entry.status,
-                                tenor: widget.entry.tenorTotal != null,
-                              ),
-                    ],
+                        const SizedBox(height: 6),
+                        if (chipHidden)
+                          canAuto
+                              ? const StatusChip(kind: StatusChipKind.auto)
+                              : const SizedBox.shrink()
+                        else
+                          widget.entry.stopped != null
+                              ? const StatusChip(kind: StatusChipKind.stopped)
+                              : StatusChip.fromStatus(
+                                  widget.entry.status,
+                                  tenor: widget.entry.tenorTotal != null,
+                                ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -320,7 +327,14 @@ class _MetaRow extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 4),
-          Text(formatDayDate(entry.dueDate), style: metaStyle),
+          Flexible(
+            child: Text(
+              formatDayDate(entry.dueDate),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metaStyle,
+            ),
+          ),
           const SizedBox(width: 6),
           Container(
             width: 1,
@@ -343,11 +357,15 @@ class _MetaRow extends StatelessWidget {
           const SizedBox(width: 6),
           Icon(Icons.bolt, size: 12, color: theme.colorScheme.primary),
           const SizedBox(width: 1),
-          Text(
-            'Otomatis',
-            style: metaStyle?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              'Otomatis',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metaStyle?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

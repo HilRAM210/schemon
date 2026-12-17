@@ -17,6 +17,7 @@ import '../../utils/date_helper.dart';
 import '../../utils/validators.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_content_width.dart';
 import '../widgets/app_segmented.dart';
 import '../widgets/app_switch.dart';
 import '../widgets/app_select.dart';
@@ -25,6 +26,7 @@ import '../widgets/app_toast.dart';
 import '../widgets/fade_up.dart';
 import '../widgets/pressable.dart';
 import '../widgets/reminder_chips.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/stepper_input.dart';
 import '../widgets/state_view.dart';
 import '../widgets/type_icon.dart';
@@ -37,108 +39,116 @@ class TypesPage extends StatelessWidget {
     final controller = Get.find<TypesController>();
     final theme = Theme.of(context);
     return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Tipe Jadwal',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+      child: AppContentWidth(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tipe Jadwal',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
                   ),
-                ),
-                Text(
-                  'Kelompok jadwal beserta pengaturan bawaannya.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 12.5,
-                    color: theme.colorScheme.onSurfaceVariant,
+                  Text(
+                    'Kelompok jadwal beserta pengaturan bawaannya.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                AppButton(
-                  label: 'Tipe Baru',
-                  icon: Icons.add,
-                  expanded: true,
-                  onPressed: () => _showTypeForm(context, controller),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  AppButton(
+                    label: 'Tipe Baru',
+                    icon: Icons.add,
+                    expanded: true,
+                    onPressed: () => _showTypeForm(context, controller),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: Obx(() {
-              if (controller.isLoading.value && controller.types.isEmpty) {
-                return StateView.loading();
-              }
-              if (controller.errorMessage.value != null &&
-                  controller.types.isEmpty) {
-                return StateView.error(
-                  controller.errorMessage.value!,
-                  onRetry: controller.load,
-                );
-              }
-              if (controller.types.isEmpty) {
+            Expanded(
+              child: Obx(() {
+                if (controller.isLoading.value && controller.types.isEmpty) {
+                  return ListView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                    children: [
+                      for (var i = 0; i < 5; i++) const SkeletonTypeCard(),
+                    ],
+                  );
+                }
+                if (controller.errorMessage.value != null &&
+                    controller.types.isEmpty) {
+                  return StateView.error(
+                    controller.errorMessage.value!,
+                    onRetry: controller.load,
+                  );
+                }
+                if (controller.types.isEmpty) {
+                  return RefreshIndicator(
+                    onRefresh: controller.load,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 80),
+                        StateView.empty(
+                          'Belum ada tipe. Buat tipe pertamamu, misalnya Cicilan '
+                          'atau Gaji.',
+                          icon: Icons.widgets_outlined,
+                        ),
+                      ],
+                    ),
+                  );
+                }
                 return RefreshIndicator(
                   onRefresh: controller.load,
-                  child: ListView(
+                  child: ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      const SizedBox(height: 80),
-                      StateView.empty(
-                        'Belum ada tipe. Buat tipe pertamamu, misalnya Cicilan '
-                        'atau Gaji.',
-                        icon: Icons.widgets_outlined,
-                      ),
-                    ],
-                  ),
-                );
-              }
-              return RefreshIndicator(
-                onRefresh: controller.load,
-                child: ListView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                  itemCount:
-                      controller.types.length +
-                      (controller.errorMessage.value != null ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (controller.errorMessage.value != null && index == 0) {
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                    itemCount:
+                        controller.types.length +
+                        (controller.errorMessage.value != null ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (controller.errorMessage.value != null && index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            controller.errorMessage.value!,
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        );
+                      }
+                      final type =
+                          controller.types[index -
+                              (controller.errorMessage.value != null ? 1 : 0)];
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          controller.errorMessage.value!,
-                          style: TextStyle(color: theme.colorScheme.error),
+                        key: ValueKey(type.id),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _TypeCard(
+                          type: type,
+                          index:
+                              index -
+                              (controller.errorMessage.value != null ? 1 : 0),
+                          onTap: () =>
+                              _showTypeForm(context, controller, type: type),
+                          onToggle: (active) =>
+                              _toggleType(context, controller, type, active),
                         ),
                       );
-                    }
-                    final type =
-                        controller.types[index -
-                            (controller.errorMessage.value != null ? 1 : 0)];
-                    return Padding(
-                      key: ValueKey(type.id),
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _TypeCard(
-                        type: type,
-                        index:
-                            index -
-                            (controller.errorMessage.value != null ? 1 : 0),
-                        onTap: () =>
-                            _showTypeForm(context, controller, type: type),
-                        onToggle: (active) =>
-                            _toggleType(context, controller, type, active),
-                      ),
-                    );
-                  },
-                ),
-              );
-            }),
-          ),
-        ],
+                    },
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -186,19 +196,22 @@ class TypesPage extends StatelessWidget {
               children: [
                 if (type != null) ...[
                   Expanded(
-                    child: AppButton(
-                      label: 'Hapus',
-                      icon: Icons.delete_outline,
-                      variant: AppButtonVariant.danger,
-                      loading: saving.value,
-                      onPressed: type.usageCount == 0
-                          ? () => _confirmDelete(
-                              context,
-                              sheetContext,
-                              controller,
-                              type,
-                            )
-                          : null,
+                    child: Obx(
+                      () => AppButton(
+                        label: 'Hapus',
+                        icon: Icons.delete_outline,
+                        variant: AppButtonVariant.danger,
+                        loading: saving.value,
+                        onPressed: type.usageCount == 0
+                            ? () => _confirmDelete(
+                                context,
+                                sheetContext,
+                                controller,
+                                type,
+                                saving,
+                              )
+                            : null,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -242,6 +255,7 @@ class TypesPage extends StatelessWidget {
     BuildContext sheetContext,
     TypesController controller,
     ScheduleType type,
+    RxBool saving,
   ) async {
     final confirmed = await showAppBottomSheet<bool>(
       context: sheetContext,
@@ -274,6 +288,8 @@ class TypesPage extends StatelessWidget {
       ),
     );
     if (confirmed != true) return;
+    // Tombol form menampilkan loading selama penghapusan berjalan.
+    saving.value = true;
     try {
       await controller.deleteType(type.id);
       await _syncEntryTypes();
@@ -288,6 +304,8 @@ class TypesPage extends StatelessWidget {
       if (rootContext.mounted) {
         showAppToast(rootContext, 'Tipe gagal dihapus. Coba lagi.', long: true);
       }
+    } finally {
+      saving.value = false;
     }
   }
 
@@ -722,8 +740,11 @@ class _TypeFormState extends State<_TypeForm> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  // Wrap: 8 titik warna tetap muat di layar sempit.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 4,
+                    runSpacing: 8,
                     children: [
                       for (final color in TypeColor.values)
                         _ColorDot(

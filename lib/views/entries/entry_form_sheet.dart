@@ -562,10 +562,12 @@ class _EntryFormState extends State<_EntryForm> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    '${current.direction == Direction.income ? 'Pemasukan' : 'Pengeluaran'}'
-                    '${tenor ? ', pakai tenor' : ''}, sesuai tipe',
-                    style: hintStyle,
+                  Expanded(
+                    child: Text(
+                      '${current.direction == Direction.income ? 'Pemasukan' : 'Pengeluaran'}'
+                      '${tenor ? ', pakai tenor' : ''}, sesuai tipe',
+                      style: hintStyle,
+                    ),
                   ),
                 ],
               ),
@@ -594,7 +596,13 @@ class _EntryFormState extends State<_EntryForm> {
                 ),
               ),
               SizedBox(
-                width: 104,
+                // Lebar ikut skala teks supaya label "USD" tidak terpotong.
+                width:
+                    104 *
+                    MediaQuery.textScalerOf(context)
+                        .scale(1)
+                        .clamp(1.0, 1.6)
+                        .toDouble(),
                 child: AppSegmented<Currency>(
                   compact: true,
                   options: const [

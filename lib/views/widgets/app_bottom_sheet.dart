@@ -26,8 +26,14 @@ Future<T?> showAppBottomSheet<T>({
     barrierColor: const Color(0x73020617),
     builder: (sheetContext) {
       final bottomInset = MediaQuery.of(sheetContext).viewInsets.bottom;
+      // Di layar lebar sheet dibatasi dan di-tengah-kan lewat padding samping
+      // supaya shrink-wrap sheet tetap utuh.
+      final screenWidth = MediaQuery.of(sheetContext).size.width;
+      final side = ((screenWidth - 620) / 2)
+          .clamp(0.0, double.infinity)
+          .toDouble();
       return Padding(
-        padding: EdgeInsets.only(bottom: bottomInset),
+        padding: EdgeInsets.only(bottom: bottomInset, left: side, right: side),
         child: _SheetShell(
           title: title,
           subtitle: subtitle,

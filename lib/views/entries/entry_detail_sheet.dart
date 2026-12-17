@@ -93,6 +93,10 @@ class _EntryDetailsState extends State<_EntryDetails> {
   List<HistoryItem>? _history;
   Object? _historyError;
   bool _busy = false;
+
+  /// Aksi yang sedang berjalan (mis. 'pay', 'skip'); agar spinner tampil di
+  /// tombol yang benar-benar ditekan, bukan di tombol bayar.
+  String? _busyAction;
   String? _actionError;
   bool _payFormOpen = false;
   bool _payInvalid = false;
@@ -163,6 +167,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _busyAction = 'auto';
       _actionError = null;
     });
     try {
@@ -233,6 +238,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
         _entry,
         amount: _entry.mode == EntryMode.fixed ? null : amount,
       ),
+      tag: 'pay',
       undo: (result) => widget.actions.undoPay(result),
     );
   }
@@ -252,6 +258,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     if (!confirmed || !mounted) return;
     await _perform(
       () => widget.actions.skip(_entry),
+      tag: 'skip',
       undo: (result) async =>
           (await widget.actions.undoSkip(result.entry)).message,
     );
@@ -322,6 +329,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     if (!mounted) return;
     await _perform(
       () => widget.actions.stop(_entry, keepOverdue: keepOverdue),
+      tag: 'stop',
       // "Batalkan tunggakan" membuat jadwal selesai dengan jatuh tempo lampau;
       // resume-nya butuh tanggal baru jadi mustahil diurungkan apa adanya.
       undo: keepOverdue == false
@@ -369,6 +377,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
         _entry,
         dueDate: needsDate ? _resumeDate : null,
       ),
+      tag: 'resume',
     );
   }
 
@@ -413,6 +422,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _busyAction = 'revert';
       _actionError = null;
     });
     try {
@@ -486,6 +496,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     if (confirmed != true || !mounted) return;
     setState(() {
       _busy = true;
+      _busyAction = 'delete';
       _actionError = null;
     });
     try {
@@ -514,12 +525,14 @@ class _EntryDetailsState extends State<_EntryDetails> {
   /// toast pesan API (dengan "Urungkan" bila [undo] tersedia).
   Future<void> _perform(
     Future<ActionResult> Function() action, {
+    required String tag,
     Future<String?> Function(ActionResult result)? undo,
   }) async {
     if (_busy) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
+      _busyAction = tag;
       _actionError = null;
     });
     try {
@@ -540,7 +553,12 @@ class _EntryDetailsState extends State<_EntryDetails> {
         setState(() => _actionError = 'Terjadi kesalahan. Coba lagi.');
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyAction = null;
+        });
+      }
     }
   }
 
@@ -614,9 +632,11 @@ class _EntryDetailsState extends State<_EntryDetails> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      _TypeTag(
-                        label: _entry.type.name,
-                        color: TypeColor.fromWire(_entry.type.color),
+                      Flexible(
+                        child: _TypeTag(
+                          label: _entry.type.name,
+                          color: TypeColor.fromWire(_entry.type.color),
+                        ),
                       ),
                       const SizedBox(width: 6),
                       _entry.stopped != null
@@ -694,12 +714,14 @@ class _EntryDetailsState extends State<_EntryDetails> {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      formatLongDate(_entry.dueDate),
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    Expanded(
+                      child: Text(
+                        formatLongDate(_entry.dueDate),
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],
@@ -725,13 +747,15 @@ class _EntryDetailsState extends State<_EntryDetails> {
                         color: palette.success,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        'Terakhir ${lastPaid.direction == Direction.income ? 'diterima' : 'dibayar'} '
-                        '${formatLongDate(lastPaid.date)}',
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: palette.success,
+                      Expanded(
+                        child: Text(
+                          'Terakhir ${lastPaid.direction == Direction.income ? 'diterima' : 'dibayar'} '
+                          '${formatLongDate(lastPaid.date)}',
+                          style: textTheme.bodySmall?.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.success,
+                          ),
                         ),
                       ),
                     ],
@@ -1076,6 +1100,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _busyAction = 'unskip';
       _actionError = null;
     });
     try {
@@ -1163,12 +1188,17 @@ class _EntryDetailsState extends State<_EntryDetails> {
                 ),
               ),
             ),
-          Text(
-            formatAmount(item.amount, item.currency.wire),
-            style: textTheme.bodySmall?.copyWith(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatAmount(item.amount, item.currency.wire),
+                style: textTheme.bodySmall?.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
           ),
         ],
@@ -1203,6 +1233,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
           icon: Icons.skip_next_outlined,
           label: 'Lewati',
           tone: _ActionTone.ghost,
+          loading: _busyAction == 'skip',
           onTap: _busy ? null : _skip,
         ),
       if (_entry.stopped != null)
@@ -1210,6 +1241,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
           icon: Icons.rotate_left,
           label: 'Aktifkan',
           tone: _ActionTone.ghost,
+          loading: _busyAction == 'resume',
           onTap: _busy ? null : _resume,
         )
       else if (_entry.canSkip)
@@ -1217,6 +1249,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
           icon: Icons.stop_circle_outlined,
           label: 'Hentikan',
           tone: _ActionTone.ghost,
+          loading: _busyAction == 'stop',
           onTap: _busy ? null : _stop,
         ),
       _ActionTile(
@@ -1229,6 +1262,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
         icon: Icons.delete_outline,
         label: 'Hapus',
         tone: _ActionTone.danger,
+        loading: _busyAction == 'delete',
         onTap: _busy ? null : _confirmDelete,
       ),
     ];
@@ -1316,7 +1350,8 @@ class _EntryDetailsState extends State<_EntryDetails> {
     }
     if (!_canPay) {
       return Container(
-        height: 50,
+        constraints: const BoxConstraints(minHeight: 50),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: palette.success.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(14),
@@ -1327,14 +1362,17 @@ class _EntryDetailsState extends State<_EntryDetails> {
           children: [
             Icon(Icons.celebration_outlined, size: 20, color: palette.success),
             const SizedBox(width: 8),
-            Text(
-              _entry.tenorTotal != null
-                  ? 'Sudah lunas, selamat!'
-                  : 'Sudah selesai',
-              style: textTheme.titleSmall?.copyWith(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: palette.success,
+            Flexible(
+              child: Text(
+                _entry.tenorTotal != null
+                    ? 'Sudah lunas, selamat!'
+                    : 'Sudah selesai',
+                textAlign: TextAlign.center,
+                style: textTheme.titleSmall?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: palette.success,
+                ),
               ),
             ),
           ],
@@ -1399,7 +1437,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
                   child: AppButton(
                     label: 'Simpan',
                     icon: Icons.check,
-                    loading: _busy,
+                    loading: _busyAction == 'pay',
                     onPressed: _confirmPay,
                   ),
                 ),
@@ -1448,12 +1486,16 @@ class _ActionTile extends StatelessWidget {
     required this.label,
     required this.tone,
     required this.onTap,
+    this.loading = false,
   });
 
   final IconData icon;
   final String label;
   final _ActionTone tone;
   final VoidCallback? onTap;
+
+  /// Aksi tile ini sedang berjalan; ikon diganti spinner.
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -1484,7 +1526,7 @@ class _ActionTile extends StatelessWidget {
     };
     final enabled = onTap != null;
     return Opacity(
-      opacity: enabled ? 1 : 0.5,
+      opacity: enabled || loading ? 1 : 0.5,
       child: Material(
         color: background,
         shape: RoundedRectangleBorder(
@@ -1499,7 +1541,16 @@ class _ActionTile extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 17, color: foreground),
+                loading
+                    ? SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: foreground,
+                        ),
+                      )
+                    : Icon(icon, size: 17, color: foreground),
                 const SizedBox(height: 4),
                 Text(
                   label,
@@ -1540,6 +1591,8 @@ class _TypeTag extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: theme.textTheme.labelSmall?.copyWith(
           fontSize: 11,
           fontWeight: FontWeight.w600,
