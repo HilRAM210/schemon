@@ -4,6 +4,7 @@ library;
 import 'package:get/get.dart';
 
 import '../../controllers/auth_controller.dart';
+import '../../controllers/dashboard_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/notifications_controller.dart';
 import '../../controllers/entries_controller.dart';
@@ -50,11 +51,17 @@ class AppPages {
         if (!Get.isRegistered<HistoryService>()) {
           Get.put<HistoryService>(HistoryService(Get.find()), permanent: true);
         }
+        Get.put<DashboardController>(DashboardController(Get.find()));
         Get.put<EntriesController>(
-          EntriesController(Get.find(), Get.find(), Get.find(), Get.find()),
+          EntriesController(Get.find(), Get.find(), Get.find()),
         );
         Get.put<EntryActionsController>(
-          EntryActionsController(Get.find(), Get.find(), Get.find()),
+          EntryActionsController(
+            Get.find(),
+            Get.find(),
+            Get.find(),
+            Get.find(),
+          ),
         );
         Get.put<TypesController>(TypesController(Get.find()));
         Get.put<HomeController>(HomeController(Get.find()));

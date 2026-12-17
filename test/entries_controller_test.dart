@@ -6,7 +6,6 @@ import 'package:schemon/models/history_item.dart';
 import 'package:schemon/models/paged_result.dart';
 import 'package:schemon/models/query_filters.dart';
 import 'package:schemon/models/schedule_type.dart';
-import 'package:schemon/services/dashboard_service.dart';
 import 'package:schemon/services/entries_service.dart';
 import 'package:schemon/services/history_service.dart';
 import 'package:schemon/services/types_service.dart';
@@ -46,11 +45,6 @@ class _StubHistoryService implements HistoryService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _StubDashboardService implements DashboardService {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 void main() {
   late _StubEntriesService entriesService;
   late _StubHistoryService historyService;
@@ -62,7 +56,6 @@ void main() {
     controller = EntriesController(
       entriesService,
       _StubTypesService(),
-      _StubDashboardService(),
       historyService,
     );
   });

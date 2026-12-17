@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:schemon/controllers/dashboard_controller.dart';
 import 'package:schemon/controllers/entries_controller.dart';
 import 'package:schemon/controllers/entry_actions_controller.dart';
 import 'package:schemon/models/action_result.dart';
@@ -263,13 +264,13 @@ void main() {
     entriesController = EntriesController(
       entriesService,
       _StubTypes(),
-      _StubDashboard(),
       historyService,
     );
     actions = EntryActionsController(
       entriesService,
       historyService,
       entriesController,
+      DashboardController(_StubDashboard()),
     );
   });
 
@@ -277,7 +278,6 @@ void main() {
     final entry = _entry();
     final updated = _entry(paidCount: 1, dueDate: '2027-01-20');
     entriesController.entries.add(entry);
-    entriesController.dashboardItems.add(entry);
     entriesService.fetchItems = [updated];
     entriesService.payResult = _action(
       updated,
@@ -291,7 +291,6 @@ void main() {
     expect(entriesService.paidId, 'e1');
     expect(entriesService.paidAmount, isNull);
     expect(entriesController.entries.first.paidCount, 1);
-    expect(entriesController.dashboardItems.first.paidCount, 1);
     await Future<void>.delayed(Duration.zero);
   });
 

@@ -14,6 +14,7 @@ import '../models/history_item.dart';
 import '../services/entries_service.dart';
 import '../services/history_service.dart';
 import '../utils/date_helper.dart';
+import 'dashboard_controller.dart';
 import 'entries_controller.dart';
 
 class EntryActionsController extends GetxController {
@@ -21,16 +22,18 @@ class EntryActionsController extends GetxController {
     this._entriesService,
     this._historyService,
     this._entries,
+    this._dashboard,
   );
 
   final EntriesService _entriesService;
   final HistoryService _historyService;
   final EntriesController _entries;
+  final DashboardController _dashboard;
 
   void _refresh(Entry entry) {
     _entries.updateLocalEntry(entry);
     unawaited(_entries.load());
-    unawaited(_entries.loadDashboard());
+    unawaited(_dashboard.load());
   }
 
   Future<ActionResult> pay(Entry entry, {double? amount}) async {
@@ -105,7 +108,7 @@ class EntryActionsController extends GetxController {
       _refresh(latestEntry);
     } else {
       unawaited(_entries.load());
-      unawaited(_entries.loadDashboard());
+      unawaited(_dashboard.load());
     }
     return message;
   }
@@ -155,6 +158,6 @@ class EntryActionsController extends GetxController {
     final entry = result.entry;
     if (entry != null) _entries.updateLocalEntry(entry);
     unawaited(_entries.load());
-    unawaited(_entries.loadDashboard());
+    unawaited(_dashboard.load());
   }
 }

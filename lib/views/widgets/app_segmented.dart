@@ -81,23 +81,43 @@ class AppSegmented<T> extends StatelessWidget {
                   ),
                 ),
               Row(
+                mainAxisSize: finite ? MainAxisSize.max : MainAxisSize.min,
                 children: [
                   for (final (index, option) in options.indexed)
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: index == options.length - 1 ? 0 : gap,
+                    // Saat ruang tak terbatas (mis. di dalam Row tanpa lebar
+                    // tetap) segmen menyusut longgar agar tidak overflow.
+                    if (finite)
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: index == options.length - 1 ? 0 : gap,
+                          ),
+                          child: _Segment<T>(
+                            option: option,
+                            selected: option.value == selected,
+                            compact: compact,
+                            onTap: option.enabled && onChanged != null
+                                ? () => onChanged!(option.value)
+                                : null,
+                          ),
                         ),
-                        child: _Segment<T>(
-                          option: option,
-                          selected: option.value == selected,
-                          compact: compact,
-                          onTap: option.enabled && onChanged != null
-                              ? () => onChanged!(option.value)
-                              : null,
+                      )
+                    else
+                      Flexible(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: index == options.length - 1 ? 0 : gap,
+                          ),
+                          child: _Segment<T>(
+                            option: option,
+                            selected: option.value == selected,
+                            compact: compact,
+                            onTap: option.enabled && onChanged != null
+                                ? () => onChanged!(option.value)
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
                 ],
               ),
             ],

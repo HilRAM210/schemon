@@ -9,17 +9,16 @@ import '../models/history_item.dart';
 import '../models/inputs.dart';
 import '../models/query_filters.dart';
 import '../models/schedule_type.dart';
-import '../services/dashboard_service.dart';
 import '../services/entries_service.dart';
 import '../services/history_service.dart';
 import '../services/types_service.dart';
+import 'dashboard_controller.dart';
 import 'types_controller.dart';
 
 class EntriesController extends GetxController {
   EntriesController(
     this._entriesService,
     this._typesService,
-    this._dashboardService,
     this._historyService,
   );
 
@@ -27,7 +26,6 @@ class EntriesController extends GetxController {
 
   final EntriesService _entriesService;
   final TypesService _typesService;
-  final DashboardService _dashboardService;
   final HistoryService _historyService;
   final entries = <Entry>[].obs;
 
@@ -49,18 +47,10 @@ class EntriesController extends GetxController {
   /// tombol "Lihat N jadwal selesai yang cocok".
   final doneMatchCount = 0.obs;
 
-  /// Jumlah pengingat yang perlu perhatian (badge lonceng di header).
-  final attentionCount = 0.obs;
-
   /// Id jadwal yang baru disimpan, memicu kilat hijau di kartunya.
   final flashEntryId = RxnString();
   Timer? _flashTimer;
 
-  /// Ringkasan tanpa filter untuk tab Beranda, terpisah dari daftar yang
-  /// sedang difilter/dicari.
-  final dashboardItems = <Entry>[].obs;
-  final dashboardTotal = 0.obs;
-  final isDashboardLoading = false.obs;
   final hasQuery = false.obs;
 
   String _search = '';
@@ -107,7 +97,6 @@ class EntriesController extends GetxController {
   void onInit() {
     super.onInit();
     load();
-    loadDashboard();
   }
 
   /// Teks pencarian disimpan tanpa Rx agar tiap ketikan tidak me-rebuild
@@ -138,6 +127,19 @@ class EntriesController extends GetxController {
     hasQuery.value = false;
     status.value = value;
     direction.value = 'all';
+    selectedTypeIds.clear();
+    load(animate: true);
+  }
+
+  /// Preset dari pintasan statistik Beranda: terapkan status dan arah,
+  /// reset sisanya (termasuk urutan), lalu muat ulang tanpa jeda.
+  void applyFilterPreset({String status = 'all', String direction = 'all'}) {
+    _cancelSearch();
+    _search = '';
+    hasQuery.value = false;
+    this.status.value = status;
+    this.direction.value = direction;
+    sort.value = 'due';
     selectedTypeIds.clear();
     load(animate: true);
   }
@@ -257,25 +259,10 @@ class EntriesController extends GetxController {
     if (generation == _generation) doneMatchCount.value = count < 0 ? 0 : count;
   }
 
-  /// Data tanpa filter untuk tab Beranda (total jadwal aktif + 5 terdekat),
-  /// sekaligus jumlah pengingat untuk badge lonceng.
-  Future<void> loadDashboard() async {
-    isDashboardLoading.value = true;
-    try {
-      final result = await _entriesService.fetchAll(
-        const EntryFilter(sort: 'due', limit: 5),
-      );
-      dashboardItems.assignAll(result.items);
-      dashboardTotal.value = result.total;
-    } catch (_) {
-      // Ringkasan Beranda bersifat pelengkap, layar utama tetap dapat dipakai.
-    } finally {
-      isDashboardLoading.value = false;
-    }
-    try {
-      attentionCount.value = (await _dashboardService.fetch()).attentionCount;
-    } catch (_) {
-      // Badge hanya pelengkap; biarkan nilai lama bila gagal.
+  /// Ringkasan Beranda ikut disegarkan setelah mutasi jadwal.
+  void _refreshDashboardAfterMutation() {
+    if (Get.isRegistered<DashboardController>()) {
+      unawaited(Get.find<DashboardController>().load());
     }
   }
 
@@ -339,7 +326,7 @@ class EntriesController extends GetxController {
     final entry = await _entriesService.create(input);
     _flash(entry.id);
     await load();
-    unawaited(loadDashboard());
+    _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
   }
 
@@ -347,7 +334,7 @@ class EntriesController extends GetxController {
     final entry = await _entriesService.update(id, input);
     _flash(entry.id);
     await load();
-    unawaited(loadDashboard());
+    _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
   }
 
@@ -366,7 +353,7 @@ class EntriesController extends GetxController {
   Future<DeleteEntryResult> deleteEntry(String id) async {
     final result = await _entriesService.remove(id);
     await load();
-    unawaited(loadDashboard());
+    _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
     return result;
   }
@@ -376,7 +363,7 @@ class EntriesController extends GetxController {
     final result = await _entriesService.restore(id);
     _flash(result.entry.id);
     await load();
-    unawaited(loadDashboard());
+    _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
     return result;
   }
@@ -389,15 +376,11 @@ class EntriesController extends GetxController {
     return result.items.take(4).toList(growable: false);
   }
 
-  /// Ganti jadwal di daftar utama dan ringkasan beranda secara lokal tanpa
-  /// menunggu refresh jaringan, dipakai setelah aksi pada jadwal.
+  /// Ganti jadwal di daftar utama secara lokal tanpa menunggu refresh
+  /// jaringan, dipakai setelah aksi pada jadwal.
   void updateLocalEntry(Entry updated) {
     final index = entries.indexWhere((item) => item.id == updated.id);
     if (index >= 0) entries[index] = updated;
-    final dashboardIndex = dashboardItems.indexWhere(
-      (item) => item.id == updated.id,
-    );
-    if (dashboardIndex >= 0) dashboardItems[dashboardIndex] = updated;
   }
 
   @override

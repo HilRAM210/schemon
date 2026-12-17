@@ -10,7 +10,6 @@ import 'package:schemon/models/entry.dart';
 import 'package:schemon/models/paged_result.dart';
 import 'package:schemon/models/query_filters.dart';
 import 'package:schemon/models/schedule_type.dart';
-import 'package:schemon/services/dashboard_service.dart';
 import 'package:schemon/services/entries_service.dart';
 import 'package:schemon/services/history_service.dart';
 import 'package:schemon/services/types_service.dart';
@@ -73,11 +72,6 @@ class _StubTypes implements TypesService {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _StubDashboard implements DashboardService {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
-
 class _StubHistory implements HistoryService {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -91,7 +85,6 @@ void main() {
       EntriesController(
         _StubEntries([_entry('Tagihan Listrik'), _entry('Netflix')]),
         _StubTypes(),
-        _StubDashboard(),
         _StubHistory(),
       ),
     );
