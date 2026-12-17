@@ -11,6 +11,7 @@ import '../../controllers/entries_controller.dart';
 import '../../models/api_error.dart';
 import '../../models/enums.dart';
 import '../../models/occurrence.dart';
+import '../../models/schedule_type.dart';
 import '../../utils/date_helper.dart';
 import '../../utils/formatters.dart';
 import '../entries/entry_detail_sheet.dart';
@@ -41,6 +42,15 @@ class CalendarCard extends StatelessWidget {
         child: Obx(() {
           final selected = calendar.selected.value;
           final expanded = calendar.expanded.value;
+          // Semua state Rx dibaca di dalam closure Obx agar perubahan hasil
+          // muat memicu rebuild; widget anak menerima data lewat parameter.
+          final loading = calendar.isLoading.value;
+          final error = calendar.errorMessage.value;
+          // Membaca isNotEmpty di dalam closure Obx agar perubahan isi peta
+          // kejadian memicu rebuild; widget anak menerimanya lewat parameter.
+          final occurrences = calendar.occurrences;
+          final hasOccurrences = occurrences.isNotEmpty;
+          final types = entries.types.toList();
           final today = dateOnly(DateTime.now());
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,6 +88,7 @@ class CalendarCard extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: _Grid(
                   calendar: calendar,
+                  occurrences: occurrences,
                   theme: theme,
                   palette: palette,
                   selected: selected,
@@ -95,8 +106,13 @@ class CalendarCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
                 child: _Agenda(
                   context: context,
-                  calendar: calendar,
                   entries: entries,
+                  loading: loading,
+                  hasData: hasOccurrences,
+                  errorMessage: error,
+                  items: occurrences[toYmd(selected)] ?? const [],
+                  types: types,
+                  onRetry: () => calendar.load(force: true),
                   theme: theme,
                   palette: palette,
                   selected: selected,
@@ -199,6 +215,7 @@ class _NavButton extends StatelessWidget {
 class _Grid extends StatelessWidget {
   const _Grid({
     required this.calendar,
+    required this.occurrences,
     required this.theme,
     required this.palette,
     required this.selected,
@@ -207,6 +224,7 @@ class _Grid extends StatelessWidget {
   });
 
   final CalendarController calendar;
+  final Map<String, List<OccurrenceItem>> occurrences;
   final ThemeData theme;
   final Palette palette;
   final DateTime selected;
@@ -224,25 +242,31 @@ class _Grid extends StatelessWidget {
                   6) ~/
               7
         : 1;
+    final days = [
+      for (var i = 0; i < weeks * 7; i++) start.add(Duration(days: i)),
+    ];
     return Column(
       children: [
         for (var week = 0; week < weeks; week++)
           Row(
             children: [
               for (var index = 0; index < 7; index++)
-                Expanded(
-                  child: _DayCell(
-                    calendar: calendar,
-                    theme: theme,
-                    palette: palette,
-                    day: start.add(Duration(days: week * 7 + index)),
-                    selected: selected,
-                    today: today,
-                    out:
-                        expanded &&
-                        start.add(Duration(days: week * 7 + index)).month !=
-                            selected.month,
-                  ),
+                Builder(
+                  builder: (_) {
+                    final day = days[week * 7 + index];
+                    return Expanded(
+                      child: _DayCell(
+                        items: occurrences[toYmd(day)] ?? const [],
+                        onTap: () => calendar.select(day),
+                        theme: theme,
+                        palette: palette,
+                        day: day,
+                        selected: selected,
+                        today: today,
+                        out: expanded && day.month != selected.month,
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -253,7 +277,8 @@ class _Grid extends StatelessWidget {
 
 class _DayCell extends StatelessWidget {
   const _DayCell({
-    required this.calendar,
+    required this.items,
+    required this.onTap,
     required this.theme,
     required this.palette,
     required this.day,
@@ -262,7 +287,8 @@ class _DayCell extends StatelessWidget {
     required this.out,
   });
 
-  final CalendarController calendar;
+  final List<OccurrenceItem> items;
+  final VoidCallback onTap;
   final ThemeData theme;
   final Palette palette;
   final DateTime day;
@@ -283,7 +309,6 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = calendar.on(day);
     final isSelected = isSameDay(day, selected);
     final isToday = isSameDay(day, today);
     final color = isSelected
@@ -293,7 +318,7 @@ class _DayCell extends StatelessWidget {
         : theme.colorScheme.onSurface;
 
     return Pressable(
-      onTap: () => calendar.select(day),
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Column(
@@ -402,8 +427,13 @@ class _Toggle extends StatelessWidget {
 class _Agenda extends StatelessWidget {
   const _Agenda({
     required this.context,
-    required this.calendar,
     required this.entries,
+    required this.loading,
+    required this.hasData,
+    required this.errorMessage,
+    required this.items,
+    required this.types,
+    required this.onRetry,
     required this.theme,
     required this.palette,
     required this.selected,
@@ -411,8 +441,13 @@ class _Agenda extends StatelessWidget {
   });
 
   final BuildContext context;
-  final CalendarController calendar;
   final EntriesController entries;
+  final bool loading;
+  final bool hasData;
+  final String? errorMessage;
+  final List<OccurrenceItem> items;
+  final List<ScheduleType> types;
+  final VoidCallback onRetry;
   final ThemeData theme;
   final Palette palette;
   final DateTime selected;
@@ -426,8 +461,7 @@ class _Agenda extends StatelessWidget {
         : diff == 1
         ? 'Besok, '
         : '';
-    final items = calendar.on(selected);
-    final error = calendar.errorMessage.value;
+    final error = errorMessage;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -443,7 +477,7 @@ class _Agenda extends StatelessWidget {
             ),
           ),
         ),
-        if (error != null && calendar.occurrences.isEmpty)
+        if (error != null && !hasData)
           Row(
             children: [
               Expanded(
@@ -456,7 +490,7 @@ class _Agenda extends StatelessWidget {
                 ),
               ),
               TextButton(
-                onPressed: () => calendar.load(force: true),
+                onPressed: onRetry,
                 style: TextButton.styleFrom(
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -469,7 +503,7 @@ class _Agenda extends StatelessWidget {
               ),
             ],
           )
-        else if (calendar.isLoading.value && calendar.occurrences.isEmpty)
+        else if (loading && !hasData)
           const _AgendaSkeleton()
         else if (items.isEmpty)
           Padding(
@@ -490,7 +524,7 @@ class _Agenda extends StatelessWidget {
               onTap: () => _openEntry(this.context, item),
               theme: theme,
               palette: palette,
-              entries: entries,
+              types: types,
               item: item,
             ),
       ],
@@ -519,19 +553,19 @@ class _AgendaRow extends StatelessWidget {
     required this.onTap,
     required this.theme,
     required this.palette,
-    required this.entries,
+    required this.types,
     required this.item,
   });
 
   final VoidCallback onTap;
   final ThemeData theme;
   final Palette palette;
-  final EntriesController entries;
+  final List<ScheduleType> types;
   final OccurrenceItem item;
 
   @override
   Widget build(BuildContext context) {
-    final type = entries.types.firstWhereOrNull((t) => t.id == item.typeId);
+    final type = types.firstWhereOrNull((t) => t.id == item.typeId);
     final income = item.direction == Direction.income;
     final badge = switch (item.kind) {
       OccurrenceKind.paid => AppPillChip(
