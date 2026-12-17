@@ -1,11 +1,12 @@
 /// Tab Pengaturan sesuai prototipe: profil Google + statistik, nama
-/// panggilan, tema, kurs USD (read-only), pengingat bawaan, dan keluar akun.
-/// Bagian Data (cadangkan/hapus semua) dan Akun menyusul di fase berikutnya.
+/// panggilan, tema, kurs USD (read-only), zona waktu, pengingat bawaan,
+/// hapus semua jadwal, hapus akun, dan keluar akun.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
@@ -21,12 +22,14 @@ import '../widgets/app_content_width.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_pill_chip.dart';
 import '../widgets/app_segmented.dart';
+import '../widgets/app_select.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/google_g.dart';
 import '../widgets/reminder_chips.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/state_view.dart';
+import 'clear_schedules_sheet.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -115,6 +118,12 @@ class HomePage extends StatelessWidget {
                   const SizedBox(height: 20),
                   const _SectionTitle('Pengingat'),
                   _ReminderCard(controller: home, user: user),
+                  const SizedBox(height: 20),
+                  const _SectionTitle('Aksi Berbahaya'),
+                  _DangerZoneCard(
+                    controller: home,
+                    canDeleteAccount: user != null,
+                  ),
                   const SizedBox(height: 20),
                   const _AppFooter(),
                 ],
@@ -699,7 +708,180 @@ class _AppearanceCard extends StatelessWidget {
               ],
             ),
           ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+            ),
+            child: Row(
+              children: [
+                const _SettingIcon(icon: Icons.public),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Zona waktu',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'Pengingat dikirim 07.00 waktu ini.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 124,
+                  child: Builder(
+                    builder: (context) {
+                      final current = user?.tz ?? 'Asia/Jakarta';
+                      final known = _timezones.any((z) => z.$1 == current);
+                      return AppSelect<String>(
+                        label: 'Zona waktu',
+                        value: current,
+                        options: [
+                          for (final zone in _timezones)
+                            AppSegmentedOption(value: zone.$1, label: zone.$2),
+                          if (!known)
+                            AppSegmentedOption(
+                              value: current,
+                              label: current.split('/').last,
+                            ),
+                        ],
+                        onChanged: (value) async {
+                          final ok = await controller.setTimezone(value);
+                          if (!ok && context.mounted) {
+                            showAppToast(
+                              context,
+                              'Zona waktu gagal disimpan. Coba lagi.',
+                              long: true,
+                            );
+                          }
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pilihan zona waktu Indonesia utama (`tz` IANA).
+const _timezones = [
+  ('Asia/Jakarta', 'WIB'),
+  ('Asia/Makassar', 'WITA'),
+  ('Asia/Jayapura', 'WIT'),
+];
+
+/// Kartu Aksi Berbahaya: hapus semua jadwal dan hapus akun.
+class _DangerZoneCard extends StatelessWidget {
+  const _DangerZoneCard({
+    required this.controller,
+    required this.canDeleteAccount,
+  });
+
+  final HomeController controller;
+  final bool canDeleteAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Column(
+        children: [
+          _DangerRow(
+            icon: Icons.delete_sweep_outlined,
+            title: 'Hapus semua jadwal',
+            subtitle: 'Seluruh jadwal dan riwayat dihapus. Tipe tetap ada.',
+            onTap: () =>
+                showClearSchedulesSheet(context, controller: controller),
+          ),
+          if (canDeleteAccount) ...[
+            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+            _DangerRow(
+              icon: Icons.person_off_outlined,
+              title: 'Hapus akun',
+              subtitle: 'Hapus akun dan semua datanya secara permanen.',
+              onTap: () => Get.toNamed(AppRoutes.deleteAccount),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DangerRow extends StatelessWidget {
+  const _DangerRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final danger = theme.colorScheme.error;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            _SettingIcon(icon: icon, tint: danger),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: danger,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -754,9 +936,12 @@ class _ReminderCard extends StatelessWidget {
 }
 
 class _SettingIcon extends StatelessWidget {
-  const _SettingIcon({required this.icon});
+  const _SettingIcon({required this.icon, this.tint});
 
   final IconData icon;
+
+  /// Warna ikon khusus (mis. merah untuk aksi bahaya).
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -765,10 +950,16 @@ class _SettingIcon extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+        color: (tint ?? theme.colorScheme.outlineVariant).withValues(
+          alpha: tint == null ? 0.5 : 0.12,
+        ),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+      child: Icon(
+        icon,
+        size: 18,
+        color: tint ?? theme.colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }

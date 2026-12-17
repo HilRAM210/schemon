@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../controllers/calendar_controller.dart';
 import '../../controllers/dashboard_controller.dart';
 import '../../controllers/entries_controller.dart';
 import '../../controllers/home_controller.dart';
@@ -29,9 +30,11 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
+  bool _refreshing = false;
   late final EntriesController _entries = Get.find<EntriesController>();
   late final TypesController _types = Get.find<TypesController>();
   late final DashboardController _dashboard = Get.find<DashboardController>();
+  late final CalendarController _calendar = Get.find<CalendarController>();
   late final NotificationsController _notifications =
       Get.find<NotificationsController>();
   late final List<Widget> _pages = [
@@ -53,19 +56,31 @@ class _MainShellState extends State<MainShell> {
     _select(1);
   }
 
-  /// Tombol perbarui di header memuat ulang tab yang sedang aktif.
-  void _refreshActive() {
-    switch (_selectedIndex) {
-      case 0:
-        _dashboard.load();
-      case 1:
-        _entries.load();
-      case 2:
-        _types.load();
-      case 3:
-        Get.find<HomeController>().load();
-      default:
-        break;
+  /// Tombol perbarui di header memuat ulang tab aktif beserta kalender dan
+  /// antrian pengingat; ikon tombol berputar selama proses.
+  Future<void> _refreshActive() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      final home = Get.find<HomeController>();
+      switch (_selectedIndex) {
+        case 0:
+          await Future.wait([
+            _dashboard.load(),
+            _calendar.load(force: true),
+            _notifications.load(),
+          ]);
+        case 1:
+          await Future.wait([_entries.load(), _notifications.load()]);
+        case 2:
+          await Future.wait([_types.load(), _notifications.load()]);
+        case 3:
+          await Future.wait([home.load(), _notifications.load()]);
+        default:
+          break;
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
     }
   }
 
@@ -79,6 +94,7 @@ class _MainShellState extends State<MainShell> {
             Obx(
               () => AppHeader(
                 onRefresh: _refreshActive,
+                refreshing: _refreshing,
                 onNotifications: () => showNotificationSheet(
                   context,
                   onOpenOverdue: () => _openSchedules('overdue', 'all'),

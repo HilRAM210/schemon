@@ -1,15 +1,18 @@
 /// Akses SQLite lokal sebagai cache offline.
 ///
-/// Skema tabel memirror model API; sinkronisasi data menyusul di fase offline.
-/// Sementara database dibuka di awal agar skema dan migrasi siap dipakai.
+/// Selain tabel terstruktur (types/entries/history/meta), versi 2 menambah
+/// tabel `api_cache` untuk menyimpan respons GET sehingga layar tetap terbaca
+/// saat offline.
 library;
 
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-class DbService {
+import 'api_cache.dart';
+
+class DbService implements ApiCache {
   static const _dbName = 'schemon.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
 
   Database? _database;
 
@@ -21,8 +24,48 @@ class DbService {
       path,
       version: _dbVersion,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: _createSchema,
+      onCreate: (db, version) async {
+        await _createSchema(db, version);
+        await _createApiCache(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) await _createApiCache(db);
+      },
     );
+  }
+
+  Future<void> _createApiCache(Database db) => db.execute('''
+      CREATE TABLE IF NOT EXISTS api_cache (
+        key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+  @override
+  Future<String?> read(String key) async {
+    final rows = await (await database).query(
+      'api_cache',
+      columns: ['payload'],
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['payload'] as String?;
+  }
+
+  @override
+  Future<void> write(String key, String payload) async {
+    await (await database).insert('api_cache', {
+      'key': key,
+      'payload': payload,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  @override
+  Future<void> clear() async {
+    await (await database).delete('api_cache');
   }
 
   Future<void> _createSchema(Database db, int version) async {

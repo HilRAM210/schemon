@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
 import '../services/api_client.dart';
+import '../services/db_service.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/token_storage.dart';
@@ -17,7 +18,10 @@ import '../utils/constants.dart';
 import '../views/widgets/app_banner.dart';
 
 class SchemonApp extends StatelessWidget {
-  const SchemonApp({super.key});
+  const SchemonApp({super.key, this.initialThemeMode = ThemeMode.system});
+
+  /// Tema tersimpan di perangkat, dipakai sebelum data user dimuat.
+  final ThemeMode initialThemeMode;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +30,7 @@ class SchemonApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: initialThemeMode,
       // Tap di luar input (termasuk di latar sheet) menutup keyboard dan
       // batasi pembesaran teks sistem agar tata letak tetap utuh di layar
       // sempit.
@@ -50,8 +54,13 @@ class SchemonApp extends StatelessWidget {
 class InitialBinding extends Bindings {
   @override
   void dependencies() {
-    Get.put<TokenStorage>(TokenStorage(), permanent: true);
-    Get.put<ApiClient>(ApiClient(Get.find()), permanent: true);
+    if (!Get.isRegistered<TokenStorage>()) {
+      Get.put<TokenStorage>(TokenStorage(), permanent: true);
+    }
+    Get.put<ApiClient>(
+      ApiClient(Get.find(), cache: Get.find<DbService>()),
+      permanent: true,
+    );
     Get.put<AuthService>(AuthService(Get.find(), Get.find()), permanent: true);
     Get.put<UserService>(UserService(Get.find()), permanent: true);
     Get.put<NotificationService>(
@@ -59,7 +68,7 @@ class InitialBinding extends Bindings {
       permanent: true,
     );
     Get.put<AuthController>(
-      AuthController(Get.find(), Get.find(), Get.find()),
+      AuthController(Get.find(), Get.find(), Get.find(), Get.find()),
       permanent: true,
     );
 

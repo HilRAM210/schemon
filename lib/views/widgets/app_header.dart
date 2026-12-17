@@ -13,10 +13,14 @@ class AppHeader extends StatelessWidget {
     required this.onRefresh,
     required this.onNotifications,
     this.badgeCount = 0,
+    this.refreshing = false,
   });
 
   /// Muat ulang tab yang sedang aktif.
   final VoidCallback onRefresh;
+
+  /// `true` selama pemuatan ulang: ikon tombol berputar.
+  final bool refreshing;
 
   /// Buka sheet "Pengingat" dari lonceng.
   final VoidCallback onNotifications;
@@ -75,6 +79,7 @@ class AppHeader extends StatelessWidget {
             tooltip: 'Perbarui',
             icon: Icons.rotate_left,
             onTap: onRefresh,
+            loading: refreshing,
           ),
           _HeaderButton(
             tooltip: 'Pengingat',
@@ -94,12 +99,14 @@ class _HeaderButton extends StatelessWidget {
     required this.icon,
     this.onTap,
     this.badgeCount = 0,
+    this.loading = false,
   });
 
   final String tooltip;
   final IconData icon;
   final VoidCallback? onTap;
   final int badgeCount;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +130,18 @@ class _HeaderButton extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Center(child: Icon(icon, size: 20, color: palette.sub)),
+                Center(
+                  child: loading
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: palette.sub,
+                          ),
+                        )
+                      : Icon(icon, size: 20, color: palette.sub),
+                ),
                 if (badgeCount > 0)
                   Positioned(
                     top: 4,

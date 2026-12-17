@@ -26,6 +26,7 @@ import 'package:schemon/services/entries_service.dart';
 import 'package:schemon/services/history_service.dart';
 import 'package:schemon/services/token_storage.dart';
 import 'package:schemon/services/types_service.dart';
+import 'package:schemon/services/user_service.dart';
 import 'package:schemon/utils/date_helper.dart';
 import 'package:schemon/views/dashboard/dashboard_page.dart';
 import 'package:schemon/views/widgets/dashboard_entry_card.dart';
@@ -149,6 +150,11 @@ class _StubApiClient implements ApiClient {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class _StubUserService implements UserService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
 void main() {
   tearDown(Get.reset);
 
@@ -170,7 +176,12 @@ void main() {
       ),
     );
     Get.put<AuthController>(
-      AuthController(_StubAuthService(), _StubTokenStorage(), _StubApiClient()),
+      AuthController(
+        _StubAuthService(),
+        _StubTokenStorage(),
+        _StubApiClient(),
+        _StubUserService(),
+      ),
     );
 
     await tester.pumpWidget(

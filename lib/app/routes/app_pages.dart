@@ -16,6 +16,7 @@ import '../../services/entries_service.dart';
 import '../../services/history_service.dart';
 import '../../services/types_service.dart';
 
+import '../../views/account/delete_account_page.dart';
 import '../../views/shell/main_shell.dart';
 import '../../views/login/login_page.dart';
 import '../../views/splash/splash_page.dart';
@@ -32,6 +33,10 @@ class AppPages {
       binding: BindingsBuilder(() {
         Get.lazyPut<AuthController>(() => Get.find());
       }),
+    ),
+    GetPage(
+      name: AppRoutes.deleteAccount,
+      page: () => const DeleteAccountPage(),
     ),
     GetPage(
       name: AppRoutes.home,

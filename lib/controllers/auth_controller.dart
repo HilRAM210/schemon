@@ -12,15 +12,22 @@ import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/token_storage.dart';
+import '../services/user_service.dart';
 
 enum AuthStatus { checking, authenticated, unauthenticated }
 
 class AuthController extends GetxController {
-  AuthController(this._authService, this._tokenStorage, this._api);
+  AuthController(
+    this._authService,
+    this._tokenStorage,
+    this._api,
+    this._userService,
+  );
 
   final AuthService _authService;
   final TokenStorage _tokenStorage;
   final ApiClient _api;
+  final UserService _userService;
 
   final status = AuthStatus.checking.obs;
   final user = Rxn<User>();
@@ -78,6 +85,26 @@ class AuthController extends GetxController {
     // Cabut pendaftaran device sebelum token dicabut server.
     await Get.find<NotificationService>().unregisterCurrentDevice();
     await _authService.logout();
+    await _finishSession();
+  }
+
+  /// Hapus akun permanen di server (konfirmasi "HAPUS"), lalu bersihkan sesi
+  /// lokal dan cache offline seperti logout. Melempar [ApiException] bila
+  /// server menolak (mis. konfirmasi tidak valid).
+  Future<void> deleteAccount(String confirm) async {
+    await Get.find<NotificationService>().unregisterCurrentDevice();
+    await _userService.deleteAccount(confirm);
+    await _tokenStorage.clear();
+    await _finishSession();
+  }
+
+  /// Bersihkan state sesi + cache offline lalu kembali ke halaman login.
+  Future<void> _finishSession() async {
+    try {
+      await _api.cache?.clear();
+    } catch (_) {
+      // Gagal membersihkan cache tidak menghalangi keluar.
+    }
     user.value = null;
     status.value = AuthStatus.unauthenticated;
     Get.offAllNamed(AppRoutes.login);
