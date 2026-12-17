@@ -14,6 +14,7 @@ import '../../utils/date_helper.dart';
 import '../../utils/formatters.dart';
 import '../entries/entry_detail_sheet.dart';
 import '../entries/entry_form_sheet.dart';
+import 'calendar_card.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_content_width.dart';
 import '../widgets/app_segmented.dart';
@@ -95,6 +96,8 @@ class DashboardPage extends StatelessWidget {
                   usdRate: user?.usdRate ?? 0,
                   onStatNav: onOpenSchedules,
                 ),
+                const SizedBox(height: 12),
+                const CalendarCard(),
                 const SizedBox(height: 16),
                 SectionHeader(
                   title: 'Jadwal Terdekat',
@@ -199,26 +202,24 @@ class _PreparedCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Wrap: di layar sempit segmen turun ke baris berikutnya, tidak
-            // pernah memaksa judul atau segmen terpotong.
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              runSpacing: 6,
+            // Judul di ujung kiri, filter periode di ujung kanan dengan lebar
+            // segmen ramping agar tidak terlihat menempel.
+            Row(
               children: [
-                Text(
-                  'Perlu disiapkan',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurfaceVariant,
+                Expanded(
+                  child: Text(
+                    'Perlu disiapkan',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 SizedBox(
-                  // Lapang agar tiga label tidak menempel; di layar sempit
-                  // turun baris sendiri lewat Wrap.
                   width:
-                      216 *
+                      170 *
                       MediaQuery.textScalerOf(context)
                           .scale(1)
                           .clamp(1.0, 1.4)

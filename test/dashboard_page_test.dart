@@ -1,15 +1,21 @@
-/// Harness render Beranda: memastikan kartu "Perlu disiapkan" tampil utuh
-/// tanpa exception layout di layar ponsel.
+/// Harness render Beranda: memastikan kartu "Perlu disiapkan" dan kalender
+/// tampil utuh tanpa exception layout di layar ponsel.
+///
+/// Catatan: chip "Terlambat" memakai PulseDot yang berdenyut terus, jadi test
+/// memakai pump berbatas waktu alih-alih pumpAndSettle.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:schemon/controllers/auth_controller.dart';
+import 'package:schemon/controllers/calendar_controller.dart';
 import 'package:schemon/controllers/dashboard_controller.dart';
 import 'package:schemon/controllers/entries_controller.dart';
 import 'package:schemon/models/dashboard.dart';
 import 'package:schemon/models/entry.dart';
+import 'package:schemon/models/enums.dart';
+import 'package:schemon/models/occurrence.dart';
 import 'package:schemon/models/paged_result.dart';
 import 'package:schemon/models/query_filters.dart';
 import 'package:schemon/models/schedule_type.dart';
@@ -20,6 +26,7 @@ import 'package:schemon/services/entries_service.dart';
 import 'package:schemon/services/history_service.dart';
 import 'package:schemon/services/token_storage.dart';
 import 'package:schemon/services/types_service.dart';
+import 'package:schemon/utils/date_helper.dart';
 import 'package:schemon/views/dashboard/dashboard_page.dart';
 
 Entry _entry(String name) => Entry.fromJson({
@@ -79,6 +86,28 @@ class _StubDashboardService implements DashboardService {
   Future<DashboardData> fetch({int window = 14}) async => _data();
 
   @override
+  Future<Map<String, List<OccurrenceItem>>> fetchCalendar(
+    DateTime from,
+    DateTime to,
+  ) async {
+    return {
+      toYmd(dateOnly(DateTime.now())): const [
+        OccurrenceItem(
+          entryId: 'Listrik PLN',
+          entryName: 'Listrik PLN',
+          typeId: 't1',
+          typeName: 'Tagihan',
+          direction: Direction.expense,
+          kind: OccurrenceKind.overdue,
+          amount: 350000,
+          currency: Currency.idr,
+          historyId: null,
+        ),
+      ],
+    };
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
@@ -122,13 +151,16 @@ class _StubApiClient implements ApiClient {
 void main() {
   tearDown(Get.reset);
 
-  testWidgets('kartu Perlu disiapkan tampil di Beranda', (tester) async {
-    // Ukuran ponsel 360dp: segmen rentang harus tetap muat tanpa overflow.
+  testWidgets('kartu Perlu disiapkan dan kalender tampil di Beranda', (
+    tester,
+  ) async {
+    // Ukuran ponsel 360dp: segmen rentang dan kalender harus tetap muat.
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
     Get.put<DashboardController>(DashboardController(_StubDashboardService()));
+    Get.put<CalendarController>(CalendarController(_StubDashboardService()));
     Get.put<EntriesController>(
       EntriesController(
         _StubEntriesService(),
@@ -145,11 +177,29 @@ void main() {
         home: Scaffold(body: DashboardPage(onOpenSchedules: (_, _) {})),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(tester.takeException(), isNull);
     expect(find.text('Perlu disiapkan'), findsOneWidget);
     expect(find.text('14 hari'), findsOneWidget);
+    expect(find.text('Lihat sebulan'), findsOneWidget);
+    expect(find.textContaining('Hari ini, '), findsOneWidget);
+
+    // Buka grid sebulan: tombol berganti jadi "Ringkas" tanpa error layout.
+    await tester.tap(find.text('Lihat sebulan'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ringkas'), findsOneWidget);
+
+    // Daftar Jadwal Terdekat ada di bawah kalender (ListView dimuat malas).
+    await tester.dragUntilVisible(
+      find.text('Jadwal Terdekat'),
+      find.byType(ListView).first,
+      const Offset(0, -150),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Jadwal Terdekat'), findsOneWidget);
   });
 }

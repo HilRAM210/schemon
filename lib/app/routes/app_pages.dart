@@ -4,6 +4,7 @@ library;
 import 'package:get/get.dart';
 
 import '../../controllers/auth_controller.dart';
+import '../../controllers/calendar_controller.dart';
 import '../../controllers/dashboard_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/notifications_controller.dart';
@@ -52,6 +53,7 @@ class AppPages {
           Get.put<HistoryService>(HistoryService(Get.find()), permanent: true);
         }
         Get.put<DashboardController>(DashboardController(Get.find()));
+        Get.put<CalendarController>(CalendarController(Get.find()));
         Get.put<EntriesController>(
           EntriesController(Get.find(), Get.find(), Get.find()),
         );

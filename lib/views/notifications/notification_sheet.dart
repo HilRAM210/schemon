@@ -34,7 +34,6 @@ Future<void> showNotificationSheet(BuildContext context) async {
     ),
     builder: (sheetContext) =>
         _NotificationFeed(controller: controller, rootContext: sheetContext),
-    footer: _FeedActions(controller: controller),
   );
 }
 
@@ -66,6 +65,9 @@ class _NotificationFeed extends StatelessWidget {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         children: [
+          // Aksi hanya muncul saat ada item; layar kosong jadi ringkas.
+          _FeedActions(controller: controller),
+          const SizedBox(height: 10),
           for (final item in controller.items)
             _FeedRow(
               item: item,
@@ -329,23 +331,23 @@ class _EmptyFeed extends StatelessWidget {
         ? AppColors.dark
         : AppColors.light;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
               color: palette.success.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.event_available_outlined,
-              size: 24,
+              size: 20,
               color: palette.success,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             'Semua aman',
             style: theme.textTheme.titleMedium?.copyWith(
@@ -353,7 +355,7 @@ class _EmptyFeed extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             'Tidak ada jadwal yang perlu diingatkan.',
             textAlign: TextAlign.center,

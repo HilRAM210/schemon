@@ -163,7 +163,7 @@ class _Segment<T> extends StatelessWidget {
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: 6,
+            horizontal: compact ? 4 : 6,
             vertical: compact ? 6 : 8,
           ),
           child: Row(

@@ -3,6 +3,22 @@ library;
 
 import '../models/enums.dart';
 
+/// Senin pada minggu tanggal [date].
+DateTime mondayOf(DateTime date) =>
+    dateOnly(date).subtract(Duration(days: date.weekday - 1));
+
+/// Selisih hari [a] - [b] (negatif bila [a] lebih awal).
+int diffDays(DateTime a, DateTime b) =>
+    dateOnly(a).difference(dateOnly(b)).inDays;
+
+/// Nama bulan dan tahun, mis. "Desember 2026".
+String formatMonthYear(DateTime date) =>
+    '${_bulan[date.month - 1]} ${date.year}';
+
+/// Hari dan tanggal tanpa tahun, mis. "Kamis, 17 Desember".
+String formatWeekdayDate(DateTime date) =>
+    '${_hari[date.weekday - 1]}, ${date.day} ${_bulan[date.month - 1]}';
+
 String toYmd(DateTime date) {
   final month = date.month.toString().padLeft(2, '0');
   final day = date.day.toString().padLeft(2, '0');
