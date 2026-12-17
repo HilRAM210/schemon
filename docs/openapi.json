@@ -576,7 +576,7 @@
       "post": {
         "tags": ["Entries"],
         "summary": "Buat jadwal",
-        "description": "`direction` mengikuti tipe. `mode=open` -> nominal dipaksa 0. `exec=auto` hanya untuk `mode=fixed`. Tipe ber-tenor: `repeat` dipaksa true, `tenorTotal` default dari tipe. `anchorDay` dihitung dari `dueDate`.",
+        "description": "`direction` mengikuti tipe. `mode=open` -> nominal dipaksa 0. `exec=auto` hanya untuk `mode=fixed`. Tipe ber-tenor: `repeat` dipaksa true, `tenorTotal` default dari tipe. `anchorDay` dihitung dari `dueDate`. **Pengingat langsung**: bila hari ini termasuk hari pengingat yang dipilih (selisih ∈ `rem`), notifikasi in-app + FCM terkirim saat itu juga (H-0 hanya bila dipilih; jadwal otomatis diwakili struk \"tercatat otomatis\").",
         "requestBody": {
           "required": true,
           "content": {
@@ -1198,11 +1198,16 @@
     "/v1/notifications": {
       "get": {
         "tags": ["Dashboard"],
-        "summary": "Pusat notifikasi",
-        "description": "Paritas openNotifs: jadwal yang butuh perhatian (terlambat/hari ini/segera) + catatan otomatis kemarin & hari ini + jumlah push yang belum dibaca (untuk badge).",
+        "summary": "Feed notifikasi in-app",
+        "description": "Feed persisted, terbaru dulu. Item bisa diklik (deep-link memakai `entryId` + `kind`) lalu ditandai dibaca atau dihapus. Notifikasi milik jadwal yang sedang di-soft-delete ikut tersembunyi. Badge angka = `unreadCount`. Widget \"perlu perhatian\" tetap ada di GET /v1/dashboard.",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
+          { "name": "unreadOnly", "in": "query", "schema": { "type": "boolean", "default": false }, "description": "true = hanya yang belum dibaca" }
+        ],
         "responses": {
           "200": {
-            "description": "Daftar notifikasi",
+            "description": "Feed notifikasi",
             "content": {
               "application/json": {
                 "schema": {
@@ -1210,11 +1215,11 @@
                   "properties": {
                     "data": {
                       "type": "object",
-                      "required": ["attention", "autoDone", "unreadCount"],
+                      "required": ["items", "unreadCount", "total"],
                       "properties": {
-                        "attention": { "type": "array", "items": { "$ref": "#/components/schemas/Entry" } },
-                        "autoDone": { "type": "array", "items": { "$ref": "#/components/schemas/AutoDoneItem" } },
-                        "unreadCount": { "type": "integer", "description": "Jumlah push yang belum dibaca" }
+                        "items": { "type": "array", "items": { "$ref": "#/components/schemas/NotificationItem" } },
+                        "unreadCount": { "type": "integer" },
+                        "total": { "type": "integer" }
                       }
                     }
                   }
@@ -1224,12 +1229,31 @@
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
+      },
+      "delete": {
+        "tags": ["Dashboard"],
+        "summary": "Hapus semua notifikasi (clear all)",
+        "responses": {
+          "200": {
+            "description": "Jumlah yang dihapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "deleted": { "type": "integer" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
       }
     },
     "/v1/notifications/read": {
-      "patch": {
+      "post": {
         "tags": ["Dashboard"],
         "summary": "Tandai semua notifikasi dibaca",
+        "description": "Tombol \"Tandai dibaca semua\". (Metode PATCH masih diterima sebagai alias.)",
         "responses": {
           "200": {
             "description": "Jumlah notifikasi yang ditandai",
@@ -1248,6 +1272,60 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/notifications/{id}/read": {
+      "post": {
+        "tags": ["Dashboard"],
+        "summary": "Tandai satu notifikasi dibaca (saat diklik)",
+        "description": "Setelah diklik, `readAt` terisi sehingga item hilang dari daftar unread. Deep-link ke jadwal memakai `entryId` + `kind` dari item feed.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifikasi terbaca",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "item": { "$ref": "#/components/schemas/NotificationItem" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/notifications/{id}": {
+      "delete": {
+        "tags": ["Dashboard"],
+        "summary": "Hapus satu notifikasi dari feed",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifikasi terhapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
@@ -1761,6 +1839,24 @@
           "amount": { "type": "number" },
           "currency": { "type": "string", "enum": ["IDR", "USD"] },
           "direction": { "type": "string", "enum": ["in", "out"] }
+        }
+      },
+      "NotificationItem": {
+        "type": "object",
+        "required": ["id", "kind", "title", "body", "entryId", "forPeriod", "readAt", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["reminder", "auto_recorded", "overdue_digest"] },
+          "title": { "type": "string", "examples": ["Pengingat Schemon"] },
+          "body": { "type": "string", "examples": ["Listrik PLN jatuh tempo dalam 3 hari"] },
+          "entryId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Target deep-link ke detail jadwal; null untuk ringkasan lintas jadwal (overdue_digest)"
+          },
+          "forPeriod": { "type": "string", "format": "date" },
+          "readAt": { "type": ["string", "null"], "format": "date-time" },
+          "createdAt": { "type": "string", "format": "date-time" }
         }
       },
       "DashboardData": {

@@ -8,19 +8,23 @@ import 'package:get/get.dart';
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/entries_controller.dart';
+import '../../controllers/home_controller.dart';
+import '../../controllers/notifications_controller.dart';
 import '../../controllers/types_controller.dart';
 import '../../utils/date_helper.dart';
 import '../entries/entries_page.dart';
 import '../entries/entry_detail_sheet.dart';
 import '../entries/entry_form_sheet.dart';
 import '../home/home_page.dart';
+import '../notifications/notification_sheet.dart';
 import '../types/types_page.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_content_width.dart';
 import '../widgets/app_header.dart';
 import '../widgets/entry_card.dart';
 import '../widgets/pressable.dart';
 import '../widgets/section_header.dart';
-import '../widgets/state_view.dart';
+import '../widgets/skeleton.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -33,6 +37,8 @@ class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
   late final EntriesController _entries = Get.find<EntriesController>();
   late final TypesController _types = Get.find<TypesController>();
+  late final NotificationsController _notifications =
+      Get.find<NotificationsController>();
   late final List<Widget> _pages = [
     _DashboardTab(onOpenSchedules: () => _select(1)),
     const EntriesPage(),
@@ -55,6 +61,8 @@ class _MainShellState extends State<MainShell> {
         _entries.load();
       case 2:
         _types.load();
+      case 3:
+        Get.find<HomeController>().load();
       default:
         break;
     }
@@ -70,7 +78,8 @@ class _MainShellState extends State<MainShell> {
             Obx(
               () => AppHeader(
                 onRefresh: _refreshActive,
-                badgeCount: _entries.attentionCount.value,
+                onNotifications: () => showNotificationSheet(context),
+                badgeCount: _notifications.unreadCount.value,
               ),
             ),
             Expanded(
@@ -297,133 +306,144 @@ class _DashboardTab extends StatelessWidget {
       top: false,
       child: RefreshIndicator(
         onRefresh: entries.loadDashboard,
-        child: Obx(() {
-          final user = auth.user.value;
-          final name = (user?.nickname?.isNotEmpty ?? false)
-              ? user!.nickname!
-              : (user?.name ?? 'di Schemon');
-          final items = entries.dashboardItems;
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            children: [
-              Text(
-                '${greeting()}, $name',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                formatLongDate(DateTime.now()),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.12,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          Icons.event_available_outlined,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${entries.dashboardTotal.value} jadwal aktif',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Diurutkan dari yang paling dekat jatuh temponya.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+        child: AppContentWidth(
+          child: Obx(() {
+            final user = auth.user.value;
+            final name = (user?.nickname?.isNotEmpty ?? false)
+                ? user!.nickname!
+                : (user?.name ?? 'di Schemon');
+            final items = entries.dashboardItems;
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+              children: [
+                Text(
+                  '${greeting()}, $name',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              SectionHeader(
-                title: 'Jadwal Terdekat',
-                actionLabel: 'Lihat semua',
-                onAction: onOpenSchedules,
-              ),
-              if (entries.isDashboardLoading.value && items.isEmpty)
-                SizedBox(height: 160, child: StateView.loading())
-              else if (items.isEmpty)
+                const SizedBox(height: 2),
+                Text(
+                  formatLongDate(DateTime.now()),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 18),
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
                       children: [
-                        Icon(
-                          Icons.event_note_outlined,
-                          size: 38,
-                          color: theme.colorScheme.outline,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('Mulai dari satu jadwal'),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Catat tagihan, cicilan, atau gajimu. Schemon yang '
-                          'akan mengingatkan.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.12,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(
+                            Icons.event_available_outlined,
+                            color: theme.colorScheme.primary,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        AppButton(
-                          label: 'Tambah jadwal',
-                          onPressed: () =>
-                              showEntryFormSheet(context, controller: entries),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${entries.dashboardTotal.value} jadwal aktif',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Diurutkan dari yang paling dekat jatuh temponya.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                )
-              else
-                for (final (index, entry) in items.indexed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: EntryCard(
-                      entry: entry,
-                      index: index,
-                      flash: entries.flashEntryId.value == entry.id,
-                      onTap: () => showEntryDetailSheet(
-                        context,
-                        controller: entries,
-                        entry: entry,
+                ),
+                const SizedBox(height: 12),
+                SectionHeader(
+                  title: 'Jadwal Terdekat',
+                  actionLabel: 'Lihat semua',
+                  onAction: onOpenSchedules,
+                ),
+                if (entries.isDashboardLoading.value && items.isEmpty)
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SkeletonEntryCard(),
+                      SkeletonEntryCard(),
+                      SkeletonEntryCard(),
+                    ],
+                  )
+                else if (items.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.event_note_outlined,
+                            size: 38,
+                            color: theme.colorScheme.outline,
+                          ),
+                          const SizedBox(height: 8),
+                          const Text('Mulai dari satu jadwal'),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Catat tagihan, cicilan, atau gajimu. Schemon yang '
+                            'akan mengingatkan.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          AppButton(
+                            label: 'Tambah jadwal',
+                            onPressed: () => showEntryFormSheet(
+                              context,
+                              controller: entries,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-            ],
-          );
-        }),
+                  )
+                else
+                  for (final (index, entry) in items.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: EntryCard(
+                        entry: entry,
+                        index: index,
+                        flash: entries.flashEntryId.value == entry.id,
+                        onTap: () => showEntryDetailSheet(
+                          context,
+                          controller: entries,
+                          entry: entry,
+                        ),
+                      ),
+                    ),
+              ],
+            );
+          }),
+        ),
       ),
     );
   }

@@ -95,6 +95,20 @@ enum OccurrenceKind {
   );
 }
 
+enum NotificationKind {
+  reminder('reminder'),
+  autoRecorded('auto_recorded'),
+  overdueDigest('overdue_digest');
+
+  final String wire;
+  const NotificationKind(this.wire);
+
+  static NotificationKind fromWire(String? value) => values.firstWhere(
+    (e) => e.wire == value,
+    orElse: () => NotificationKind.reminder,
+  );
+}
+
 enum ThemePref {
   light('light'),
   dark('dark'),

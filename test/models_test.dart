@@ -5,6 +5,7 @@ import 'package:schemon/models/dashboard.dart';
 import 'package:schemon/models/entry.dart';
 import 'package:schemon/models/enums.dart';
 import 'package:schemon/models/history_item.dart';
+import 'package:schemon/models/notification_data.dart';
 import 'package:schemon/models/schedule_type.dart';
 import 'package:schemon/models/user.dart';
 
@@ -229,6 +230,53 @@ void main() {
       expect(data.totals.out, 2500000.0);
       expect(data.month.inn, 8500000.0);
       expect(normalized(data.toJson()), normalized(json));
+    });
+  });
+
+  group('NotificationFeed', () {
+    final json = <String, dynamic>{
+      'items': [
+        {
+          'id': 'n-1',
+          'kind': 'auto_recorded',
+          'title': 'Pengingat Schemon',
+          'body': 'Langganan Netflix tercatat otomatis',
+          'entryId': 'e-1',
+          'forPeriod': '2026-12-17',
+          'readAt': null,
+          'createdAt': '2026-12-17T07:00:00.000Z',
+        },
+        {
+          'id': 'n-2',
+          'kind': 'overdue_digest',
+          'title': 'Pengingat Schemon',
+          'body': '2 jadwal terlambat',
+          'entryId': null,
+          'forPeriod': '2026-12-17',
+          'readAt': '2026-12-17T08:00:00.000Z',
+          'createdAt': '2026-12-17T07:00:00.000Z',
+        },
+      ],
+      'unreadCount': 1,
+      'total': 2,
+    };
+
+    test('fromJson membaca kind, deep-link, dan status baca', () {
+      final feed = NotificationFeed.fromJson(json);
+      expect(feed.items, hasLength(2));
+      expect(feed.items.first.kind, NotificationKind.autoRecorded);
+      expect(feed.items.first.entryId, 'e-1');
+      expect(feed.items.first.isUnread, isTrue);
+      expect(feed.items.last.kind, NotificationKind.overdueDigest);
+      expect(feed.items.last.entryId, isNull);
+      expect(feed.items.last.isUnread, isFalse);
+      expect(feed.unreadCount, 1);
+      expect(feed.total, 2);
+    });
+
+    test('toJson roundtrip identik', () {
+      final feed = NotificationFeed.fromJson(json);
+      expect(normalized(feed.toJson()), normalized(json));
     });
   });
 }

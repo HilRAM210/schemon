@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
+import '../../controllers/notifications_controller.dart';
 import '../../controllers/entries_controller.dart';
 import '../../controllers/entry_actions_controller.dart';
 import '../../controllers/types_controller.dart';
@@ -57,6 +58,7 @@ class AppPages {
         );
         Get.put<TypesController>(TypesController(Get.find()));
         Get.put<HomeController>(HomeController(Get.find()));
+        Get.put<NotificationsController>(NotificationsController(Get.find()));
       }),
     ),
   ];

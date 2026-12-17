@@ -1,6 +1,5 @@
 /// Header global aplikasi (sama di semua tab): logo, nama merek, tombol
-/// perbarui, dan lonceng pengingat berbadge. Aksi lonceng menyusul di fase
-/// pusat pengingat, untuk sekarang tampilan saja.
+/// perbarui, dan lonceng pengingat berbadge yang membuka pusat pengingat.
 library;
 
 import 'package:flutter/material.dart';
@@ -9,12 +8,20 @@ import '../../app/theme/app_colors.dart';
 import 'app_logo.dart';
 
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, required this.onRefresh, this.badgeCount = 0});
+  const AppHeader({
+    super.key,
+    required this.onRefresh,
+    required this.onNotifications,
+    this.badgeCount = 0,
+  });
 
   /// Muat ulang tab yang sedang aktif.
   final VoidCallback onRefresh;
 
-  /// Jumlah pengingat yang perlu perhatian; badge hilang bila 0.
+  /// Buka sheet "Pengingat" dari lonceng.
+  final VoidCallback onNotifications;
+
+  /// Jumlah pengingat yang belum dibaca; badge hilang bila 0.
   final int badgeCount;
 
   @override
@@ -35,12 +42,16 @@ class AppHeader extends StatelessWidget {
         children: [
           const AppLogo(size: 36),
           const SizedBox(width: 8),
-          Text(
-            'Schemon',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
+          Flexible(
+            child: Text(
+              'Schemon',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -69,6 +80,7 @@ class AppHeader extends StatelessWidget {
             tooltip: 'Pengingat',
             icon: Icons.notifications_none,
             badgeCount: badgeCount,
+            onTap: onNotifications,
           ),
         ],
       ),
