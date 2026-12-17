@@ -322,10 +322,17 @@ class _EntryDetailsState extends State<_EntryDetails> {
     if (!mounted) return;
     await _perform(
       () => widget.actions.stop(_entry, keepOverdue: keepOverdue),
-      undo: (result) async =>
-          (await widget.actions.undoStop(result.entry)).message,
+      // "Batalkan tunggakan" membuat jadwal selesai dengan jatuh tempo lampau;
+      // resume-nya butuh tanggal baru jadi mustahil diurungkan apa adanya.
+      undo: keepOverdue == false
+          ? null
+          : (result) async =>
+                (await widget.actions.undoStop(result.entry)).message,
     );
   }
+
+  /// Perlu pilih jatuh tempo baru saat "Aktifkan" (lihat [Entry.needsResumeDate]).
+  bool get _needsResumeDate => _entry.needsResumeDate(dateOnly(DateTime.now()));
 
   Future<void> _chooseResumeDate() async {
     final today = dateOnly(DateTime.now());
@@ -351,7 +358,8 @@ class _EntryDetailsState extends State<_EntryDetails> {
   Future<void> _resume() async {
     if (_busy) return;
     final today = dateOnly(DateTime.now());
-    if (_entry.completed && _resumeDate.isBefore(today)) {
+    final needsDate = _entry.needsResumeDate(today);
+    if (needsDate && _resumeDate.isBefore(today)) {
       setState(() => _resumeInvalid = true);
       _toast('Pilih tanggal hari ini atau setelahnya');
       return;
@@ -359,7 +367,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     await _perform(
       () => widget.actions.resume(
         _entry,
-        dueDate: _entry.completed ? _resumeDate : null,
+        dueDate: needsDate ? _resumeDate : null,
       ),
     );
   }
@@ -1229,7 +1237,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildPayArea(theme, textTheme, palette),
-        if (_entry.stopped != null && _entry.completed) ...[
+        if (_entry.stopped != null && _needsResumeDate) ...[
           const SizedBox(height: 12),
           AppDateField(
             label: 'Jatuh tempo kalau diaktifkan lagi',
@@ -1239,10 +1247,13 @@ class _EntryDetailsState extends State<_EntryDetails> {
             onTap: _chooseResumeDate,
           ),
         ],
-        if (_entry.stopped != null && !_entry.completed) ...[
+        if (_entry.stopped != null && !_needsResumeDate) ...[
           const SizedBox(height: 10),
           Text(
-            'Dihentikan. Tinggal tunggakan yang perlu diselesaikan.',
+            _entry.completed
+                ? 'Dihentikan. Kalau diaktifkan lagi, jatuh tempo tetap '
+                      '${formatShortDate(_entry.dueDate)}.'
+                : 'Dihentikan. Tinggal tunggakan yang perlu diselesaikan.',
             textAlign: TextAlign.center,
             style: textTheme.bodySmall?.copyWith(
               fontSize: 12,

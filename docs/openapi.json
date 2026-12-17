@@ -942,7 +942,7 @@
       "post": {
         "tags": ["Actions"],
         "summary": "Aktifkan kembali jadwal yang dihentikan",
-        "description": "Bila jadwal sudah berstatus selesai, `dueDate` baru WAJIB (>= hari ini) dan akan menjadi jatuh tempo + awal pencatatan otomatis berikutnya.",
+        "description": "Periode berjalan yang MASIH relevan (dueDate >= hari ini) akan **dilanjutkan apa adanya** — dueDate & anchorDay dipertahankan dan parameter `dueDate` diabaikan (mencegah timeline reset ke awal). Parameter `dueDate` hanya dipakai untuk jadwal yang berhenti di masa lalu (wajib, minimal hari ini) sebagai jatuh tempo baru. Untuk menggeser jadwal yang sedang berjalan, gunakan PATCH /v1/entries/{id}.",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],

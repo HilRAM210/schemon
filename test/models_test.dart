@@ -159,6 +159,18 @@ void main() {
       expect(entry.canUndoSkip, isTrue);
     });
 
+    test('needsResumeDate hanya untuk selesai dengan periode lampau', () {
+      final entry = Entry.fromJson(json);
+      final done = Entry.fromJson({...json, 'completed': true});
+      // Belum selesai: cukup diaktifkan lagi tanpa tanggal baru.
+      expect(entry.needsResumeDate(DateTime(2027, 1, 1)), isFalse);
+      // Selesai dengan periode sudah lewat: wajib pilih tanggal baru.
+      expect(done.needsResumeDate(DateTime(2027, 1, 1)), isTrue);
+      // Selesai tapi periode masih relevan: jadwal lanjut apa adanya.
+      expect(done.needsResumeDate(DateTime(2026, 12, 15)), isFalse);
+      expect(done.needsResumeDate(DateTime(2026, 12, 14)), isFalse);
+    });
+
     test('toJson roundtrip identik (tanggal YYYY-MM-DD dipertahankan)', () {
       final entry = Entry.fromJson(json);
       final result = entry.toJson();

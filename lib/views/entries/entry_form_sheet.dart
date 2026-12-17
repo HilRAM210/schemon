@@ -186,6 +186,7 @@ class _EntryFormState extends State<_EntryForm> {
   final _name = TextEditingController();
   final _amount = TextEditingController();
   final _notes = TextEditingController();
+  final _date = TextEditingController();
   final _nameFocus = FocusNode();
   final _amountFocus = FocusNode();
   final _dateFocus = FocusNode();
@@ -262,7 +263,13 @@ class _EntryFormState extends State<_EntryForm> {
       );
       _dueDate = dateOnly(DateTime.now());
     }
+    _syncDateText();
     if (_exec == Exec.auto) _forceFixedMode();
+  }
+
+  /// Nilai tanggal tampil sebagai teks terisi; hint hanya saat kosong.
+  void _syncDateText() {
+    _date.text = _dueDate == null ? '' : formatLongDate(_dueDate!);
   }
 
   /// Salin bawaan tipe; hanya untuk form baru, edit mempertahankan pilihan.
@@ -309,6 +316,7 @@ class _EntryFormState extends State<_EntryForm> {
     _name.dispose();
     _amount.dispose();
     _notes.dispose();
+    _date.dispose();
     _nameFocus.dispose();
     _amountFocus.dispose();
     _dateFocus.dispose();
@@ -329,6 +337,7 @@ class _EntryFormState extends State<_EntryForm> {
     if (selected != null) {
       setState(() {
         _dueDate = selected;
+        _syncDateText();
         _dateChanged = true;
         _dateInvalid = false;
         widget.errorText.value = null;
@@ -708,12 +717,12 @@ class _EntryFormState extends State<_EntryForm> {
             label: 'Jatuh tempo',
             required: true,
             readOnly: true,
+            controller: _date,
             hasError: _dateInvalid,
             focusNode: _dateFocus,
             onTap: _chooseDate,
-            hintText: _dueDate == null
-                ? 'Pilih tanggal'
-                : formatLongDate(_dueDate!),
+            hintText: 'Pilih tanggal',
+            prefixIcon: const Icon(Icons.calendar_today_outlined, size: 17),
           ),
           if (_dateNote != null) ...[
             const SizedBox(height: 6),

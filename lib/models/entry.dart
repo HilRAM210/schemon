@@ -110,6 +110,12 @@ class Entry {
   /// Jadwal boleh dilewati atau dihentikan.
   bool get canSkip => !completed && repeat && tenorTotal == null;
 
+  /// Resume butuh jatuh tempo baru: jadwal sudah berstatus selesai dan periode
+  /// berjalan sudah lewat (aturan `POST /v1/entries/{id}/resume`). Di luar itu
+  /// cukup diaktifkan lagi dan jadwal dilanjutkan apa adanya.
+  bool needsResumeDate(DateTime today) =>
+      completed && dueDate.isBefore(dateOnly(today));
+
   factory Entry.fromJson(Map<String, dynamic> json) {
     return Entry(
       id: asString(json['id']),
