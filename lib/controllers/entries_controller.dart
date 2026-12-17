@@ -13,6 +13,7 @@ import '../services/entries_service.dart';
 import '../services/history_service.dart';
 import '../services/types_service.dart';
 import 'dashboard_controller.dart';
+import 'notifications_controller.dart';
 import 'types_controller.dart';
 
 class EntriesController extends GetxController {
@@ -259,10 +260,15 @@ class EntriesController extends GetxController {
     if (generation == _generation) doneMatchCount.value = count < 0 ? 0 : count;
   }
 
-  /// Ringkasan Beranda ikut disegarkan setelah mutasi jadwal.
+  /// Ringkasan Beranda dan antrian pengingat ikut disegarkan setelah mutasi
+  /// jadwal: server otomatis menambah pengingat pengingat langsung saat
+  /// jadwal baru memenuhi hari pengingat, dan menghapus yang sudah selesai.
   void _refreshDashboardAfterMutation() {
     if (Get.isRegistered<DashboardController>()) {
       unawaited(Get.find<DashboardController>().load());
+    }
+    if (Get.isRegistered<NotificationsController>()) {
+      unawaited(Get.find<NotificationsController>().load());
     }
   }
 

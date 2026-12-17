@@ -1,6 +1,9 @@
-/// Sheet "Pengingat" dari lonceng header: feed notifikasi in-app terbaru,
-/// bisa dibuka (deep-link ke jadwal), ditandai dibaca, dan dihapus.
+/// Sheet "Pengingat" dari lonceng header: antrian notifikasi in-app.
+/// Item yang diklik langsung hilang (dikonsumsi); sheet ditutup lalu membuka
+/// tujuan deep-link-nya. "Bersihkan semua" di header mengosongkan antrian.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -18,35 +21,55 @@ import '../widgets/app_button.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/confirm_sheet.dart';
 import '../widgets/skeleton.dart';
-import '../widgets/state_view.dart';
 
-Future<void> showNotificationSheet(BuildContext context) async {
+/// [onOpenOverdue] dipanggil untuk `overdue_digest` tanpa `entryId` setelah
+/// sheet ditutup: pindah ke tab Jadwal dengan filter "Terlambat".
+Future<void> showNotificationSheet(
+  BuildContext context, {
+  VoidCallback? onOpenOverdue,
+}) async {
   final controller = Get.find<NotificationsController>();
+  // Segarkan antrian saat dibuka agar item baru (termasuk pengingat langsung
+  // dari buat/edit jadwal) sudah tampil.
+  unawaited(controller.load(reset: true));
   await showAppBottomSheet<void>(
     context: context,
     title: 'Pengingat',
     subtitleWidget: Obx(
       () => Text(
         controller.unreadCount.value > 0
-            ? '${controller.unreadCount.value} pengingat belum dibaca.'
+            ? '${controller.unreadCount.value} pengingat.'
             : 'Tidak ada yang mendesak.',
       ),
     ),
-    builder: (sheetContext) =>
-        _NotificationFeed(controller: controller, rootContext: sheetContext),
+    headerAction: _ClearAllAction(controller: controller),
+    builder: (sheetContext) => _NotificationFeed(
+      controller: controller,
+      sheetContext: sheetContext,
+      parentContext: context,
+      onOpenOverdue: onOpenOverdue,
+    ),
   );
 }
 
 class _NotificationFeed extends StatelessWidget {
   const _NotificationFeed({
     required this.controller,
-    required this.rootContext,
+    required this.sheetContext,
+    required this.parentContext,
+    required this.onOpenOverdue,
   });
 
   final NotificationsController controller;
 
-  /// Konteks sheet untuk toast dan sheet detail yang menumpuk di atasnya.
-  final BuildContext rootContext;
+  /// Konteks sheet ini, untuk menutupnya sebelum membuka tujuan item.
+  final BuildContext sheetContext;
+
+  /// Konteks pemanggil (shell) untuk membuka sheet detail & toast setelah
+  /// sheet pengingat ditutup.
+  final BuildContext parentContext;
+
+  final VoidCallback? onOpenOverdue;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +78,8 @@ class _NotificationFeed extends StatelessWidget {
         return const _SkeletonRows();
       }
       if (controller.errorMessage.value != null && controller.items.isEmpty) {
-        return StateView.error(
-          controller.errorMessage.value!,
+        return _InlineError(
+          message: controller.errorMessage.value!,
           onRetry: controller.load,
         );
       }
@@ -65,15 +88,8 @@ class _NotificationFeed extends StatelessWidget {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         children: [
-          // Aksi hanya muncul saat ada item; layar kosong jadi ringkas.
-          _FeedActions(controller: controller),
-          const SizedBox(height: 10),
           for (final item in controller.items)
-            _FeedRow(
-              item: item,
-              onOpen: () => _openItem(item),
-              onDelete: () => _deleteItem(item),
-            ),
+            _FeedRow(item: item, onOpen: () => _openItem(item)),
           if (controller.hasMore)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -93,57 +109,141 @@ class _NotificationFeed extends StatelessWidget {
     });
   }
 
+  /// Item diklik: konsumsi (langsung hilang dari antrian), tutup sheet ini,
+  /// lalu buka tujuan deep-link-nya.
   Future<void> _openItem(NotificationItem item) async {
-    final entryId = await controller.openItem(item);
-    if (entryId == null || !rootContext.mounted) return;
+    await controller.consume(item);
+    if (!sheetContext.mounted) return;
+    final navigator = Navigator.of(sheetContext);
+    if (navigator.canPop()) navigator.pop();
+    if (!parentContext.mounted) return;
+
+    final entryId = item.entryId;
+    if (entryId == null) {
+      // Ringkasan lintas jadwal: arahkan ke tab Jadwal filter "Terlambat".
+      if (item.kind == NotificationKind.overdueDigest) onOpenOverdue?.call();
+      return;
+    }
+
     try {
       final entries = Get.find<EntriesController>();
       final entry = await entries.fetchEntry(entryId);
-      if (!rootContext.mounted) return;
+      if (!parentContext.mounted) return;
       await showEntryDetailSheet(
-        rootContext,
+        parentContext,
         controller: entries,
         entry: entry,
       );
     } on ApiException catch (error) {
-      if (rootContext.mounted) {
-        showAppToast(rootContext, error.message, long: true);
+      if (parentContext.mounted) {
+        showAppToast(parentContext, error.message, long: true);
       }
     } catch (_) {
-      if (rootContext.mounted) {
-        showAppToast(rootContext, 'Terjadi kesalahan. Coba lagi.', long: true);
-      }
-    }
-  }
-
-  Future<void> _deleteItem(NotificationItem item) async {
-    try {
-      await controller.deleteItem(item);
-      if (rootContext.mounted) {
-        showAppToast(rootContext, 'Pengingat dihapus');
-      }
-    } on ApiException catch (error) {
-      if (rootContext.mounted) {
-        showAppToast(rootContext, error.message, long: true);
-      }
-    } catch (_) {
-      if (rootContext.mounted) {
-        showAppToast(rootContext, 'Terjadi kesalahan. Coba lagi.', long: true);
+      if (parentContext.mounted) {
+        showAppToast(
+          parentContext,
+          'Terjadi kesalahan. Coba lagi.',
+          long: true,
+        );
       }
     }
   }
 }
 
+/// Aksi kecil di header sheet: hanya tampil saat antrian berisi item.
+class _ClearAllAction extends StatelessWidget {
+  const _ClearAllAction({required this.controller});
+
+  final NotificationsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Obx(() {
+      if (controller.items.isEmpty) return const SizedBox.shrink();
+      return TextButton(
+        onPressed: () => _confirmClear(context),
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+        child: Text(
+          'Bersihkan semua',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+      );
+    });
+  }
+
+  Future<void> _confirmClear(BuildContext context) async {
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Bersihkan semua pengingat?',
+      message: 'Daftar pengingat dikosongkan. Jadwal dan riwayat tetap ada.',
+      okLabel: 'Bersihkan',
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await controller.clearAll();
+      if (context.mounted) {
+        showAppToast(context, 'Semua pengingat dibersihkan');
+      }
+    } on ApiException catch (error) {
+      if (context.mounted) showAppToast(context, error.message, long: true);
+    } catch (_) {
+      if (context.mounted) {
+        showAppToast(context, 'Terjadi kesalahan. Coba lagi.', long: true);
+      }
+    }
+  }
+}
+
+class _InlineError extends StatelessWidget {
+  const _InlineError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.cloud_off_outlined,
+            size: 32,
+            color: theme.colorScheme.outline,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+        ],
+      ),
+    );
+  }
+}
+
 class _FeedRow extends StatelessWidget {
-  const _FeedRow({
-    required this.item,
-    required this.onOpen,
-    required this.onDelete,
-  });
+  const _FeedRow({required this.item, required this.onOpen});
 
   final NotificationItem item;
   final VoidCallback onOpen;
-  final VoidCallback onDelete;
 
   (IconData, Color) _kindStyle(Palette palette) => switch (item.kind) {
     NotificationKind.autoRecorded => (Icons.bolt, palette.success),
@@ -168,7 +268,7 @@ class _FeedRow extends StatelessWidget {
         child: InkWell(
           onTap: onOpen,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -192,9 +292,7 @@ class _FeedRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontSize: 13.5,
-                          fontWeight: item.isUnread
-                              ? FontWeight.w700
-                              : FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -219,105 +317,12 @@ class _FeedRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (item.isUnread)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12, left: 6),
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: palette.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                IconButton(
-                  onPressed: onDelete,
-                  tooltip: 'Hapus pengingat',
-                  iconSize: 16,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.close,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
               ],
             ),
           ),
         ),
       ),
     );
-  }
-}
-
-class _FeedActions extends StatelessWidget {
-  const _FeedActions({required this.controller});
-
-  final NotificationsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () => Row(
-        children: [
-          Expanded(
-            child: AppButton(
-              label: 'Tandai semua dibaca',
-              variant: AppButtonVariant.ghost,
-              onPressed: controller.unreadCount.value == 0
-                  ? null
-                  : () => _markAllRead(context),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: AppButton(
-              label: 'Hapus semua',
-              variant: AppButtonVariant.danger,
-              onPressed: controller.items.isEmpty
-                  ? null
-                  : () => _confirmClear(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _markAllRead(BuildContext context) async {
-    try {
-      await controller.markAllRead();
-      if (context.mounted) {
-        showAppToast(context, 'Semua pengingat ditandai dibaca');
-      }
-    } on ApiException catch (error) {
-      if (context.mounted) showAppToast(context, error.message, long: true);
-    } catch (_) {
-      if (context.mounted) {
-        showAppToast(context, 'Terjadi kesalahan. Coba lagi.', long: true);
-      }
-    }
-  }
-
-  Future<void> _confirmClear(BuildContext context) async {
-    final confirmed = await showConfirmSheet(
-      context,
-      title: 'Hapus semua pengingat?',
-      message: 'Daftar pengingat dikosongkan. Jadwal dan riwayat tetap ada.',
-      okLabel: 'Hapus',
-    );
-    if (confirmed != true || !context.mounted) return;
-    try {
-      await controller.clearAll();
-      if (context.mounted) showAppToast(context, 'Semua pengingat dihapus');
-    } on ApiException catch (error) {
-      if (context.mounted) showAppToast(context, error.message, long: true);
-    } catch (_) {
-      if (context.mounted) {
-        showAppToast(context, 'Terjadi kesalahan. Coba lagi.', long: true);
-      }
-    }
   }
 }
 
@@ -333,6 +338,7 @@ class _EmptyFeed extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             width: 42,
@@ -377,6 +383,7 @@ class _SkeletonRows extends StatelessWidget {
   Widget build(BuildContext context) {
     return Skeleton(
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < 4; i++)
             Padding(

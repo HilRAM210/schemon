@@ -18,6 +18,7 @@ Future<T?> showAppBottomSheet<T>({
   String? subtitle,
   Widget? subtitleWidget,
   Widget? footer,
+  Widget? headerAction,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -39,6 +40,7 @@ Future<T?> showAppBottomSheet<T>({
           subtitle: subtitle,
           subtitleWidget: subtitleWidget,
           footer: footer,
+          headerAction: headerAction,
           child: builder(sheetContext),
         ),
       );
@@ -53,6 +55,7 @@ class _SheetShell extends StatefulWidget {
     this.subtitle,
     this.subtitleWidget,
     this.footer,
+    this.headerAction,
   });
 
   final Widget child;
@@ -60,6 +63,10 @@ class _SheetShell extends StatefulWidget {
   final String? subtitle;
   final Widget? subtitleWidget;
   final Widget? footer;
+
+  /// Aksi kecil di baris judul, tepat di kiri tombol tutup (mis. "Bersihkan
+  /// semua" pada sheet pengingat).
+  final Widget? headerAction;
 
   @override
   State<_SheetShell> createState() => _SheetShellState();
@@ -177,6 +184,10 @@ class _SheetShellState extends State<_SheetShell>
                                 ],
                               ),
                             ),
+                            if (widget.headerAction != null) ...[
+                              widget.headerAction!,
+                              const SizedBox(width: 2),
+                            ],
                             IconButton(
                               onPressed: () => Navigator.of(context).pop(),
                               icon: const Icon(Icons.close),

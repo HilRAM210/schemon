@@ -16,6 +16,7 @@ import '../services/history_service.dart';
 import '../utils/date_helper.dart';
 import 'dashboard_controller.dart';
 import 'entries_controller.dart';
+import 'notifications_controller.dart';
 
 class EntryActionsController extends GetxController {
   EntryActionsController(
@@ -34,6 +35,15 @@ class EntryActionsController extends GetxController {
     _entries.updateLocalEntry(entry);
     unawaited(_entries.load());
     unawaited(_dashboard.load());
+    _refreshNotifications();
+  }
+
+  /// Antrian pengingat ikut disegarkan setelah aksi jadwal: server otomatis
+  /// menghapus pengingat periode yang selesai atau jadwal yang dihapus.
+  void _refreshNotifications() {
+    if (Get.isRegistered<NotificationsController>()) {
+      unawaited(Get.find<NotificationsController>().load());
+    }
   }
 
   Future<ActionResult> pay(Entry entry, {double? amount}) async {
@@ -109,6 +119,7 @@ class EntryActionsController extends GetxController {
     } else {
       unawaited(_entries.load());
       unawaited(_dashboard.load());
+      _refreshNotifications();
     }
     return message;
   }
@@ -159,5 +170,6 @@ class EntryActionsController extends GetxController {
     if (entry != null) _entries.updateLocalEntry(entry);
     unawaited(_entries.load());
     unawaited(_dashboard.load());
+    _refreshNotifications();
   }
 }

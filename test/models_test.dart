@@ -243,7 +243,6 @@ void main() {
           'body': 'Langganan Netflix tercatat otomatis',
           'entryId': 'e-1',
           'forPeriod': '2026-12-17',
-          'readAt': null,
           'createdAt': '2026-12-17T07:00:00.000Z',
         },
         {
@@ -253,25 +252,21 @@ void main() {
           'body': '2 jadwal terlambat',
           'entryId': null,
           'forPeriod': '2026-12-17',
-          'readAt': '2026-12-17T08:00:00.000Z',
           'createdAt': '2026-12-17T07:00:00.000Z',
         },
       ],
-      'unreadCount': 1,
-      'total': 2,
+      'unreadCount': 2,
     };
 
-    test('fromJson membaca kind, deep-link, dan status baca', () {
+    test('fromJson membaca kind, deep-link, dan periode', () {
       final feed = NotificationFeed.fromJson(json);
       expect(feed.items, hasLength(2));
       expect(feed.items.first.kind, NotificationKind.autoRecorded);
       expect(feed.items.first.entryId, 'e-1');
-      expect(feed.items.first.isUnread, isTrue);
+      expect(feed.items.first.forPeriod, DateTime(2026, 12, 17));
       expect(feed.items.last.kind, NotificationKind.overdueDigest);
       expect(feed.items.last.entryId, isNull);
-      expect(feed.items.last.isUnread, isFalse);
-      expect(feed.unreadCount, 1);
-      expect(feed.total, 2);
+      expect(feed.unreadCount, 2);
     });
 
     test('toJson roundtrip identik', () {

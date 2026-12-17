@@ -38,37 +38,19 @@ class DashboardService {
     );
   }
 
-  /// Feed pengingat in-app, terbaru dulu.
+  /// Antrian pengingat yang belum diklik, terbaru dulu.
   Future<NotificationFeed> fetchNotifications({
     int limit = 50,
     int offset = 0,
-    bool unreadOnly = false,
   }) async {
     final data = await _api.get(
       '/v1/notifications',
-      query: {
-        'limit': limit,
-        'offset': offset,
-        if (unreadOnly) 'unreadOnly': true,
-      },
+      query: {'limit': limit, 'offset': offset},
     );
     return NotificationFeed.fromJson(data as Map<String, dynamic>);
   }
 
-  /// Tandai satu pengingat dibaca saat item dibuka.
-  Future<NotificationItem> markNotificationRead(String id) async {
-    final data = await _api.post('/v1/notifications/$id/read');
-    final item = ((data as Map)['item'] as Map).cast<String, dynamic>();
-    return NotificationItem.fromJson(item);
-  }
-
-  /// Tandai semua pengingat sudah dibaca, mengembalikan jumlah yang diperbarui.
-  Future<int> markAllRead() async {
-    final data = await _api.post('/v1/notifications/read');
-    return ((data as Map)['updated'] as num?)?.toInt() ?? 0;
-  }
-
-  /// Hapus satu pengingat dari feed.
+  /// Konsumsi notifikasi saat diklik: item langsung hilang dari antrian.
   Future<void> deleteNotification(String id) async {
     await _api.delete('/v1/notifications/$id');
   }

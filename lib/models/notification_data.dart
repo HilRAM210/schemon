@@ -1,11 +1,12 @@
-/// Feed pengingat in-app (`GET /v1/notifications`), terbaru dulu.
+/// Antrian pengingat in-app (`GET /v1/notifications`): ada di daftar berarti
+/// belum diklik, diklik berarti langsung hilang (dikonsumsi).
 library;
 
 import '../utils/date_helper.dart';
 import '../utils/json_helper.dart';
 import 'enums.dart';
 
-/// Satu item feed pengingat.
+/// Satu item antrian pengingat.
 class NotificationItem {
   const NotificationItem({
     required this.id,
@@ -14,7 +15,6 @@ class NotificationItem {
     required this.body,
     required this.entryId,
     required this.forPeriod,
-    required this.readAt,
     required this.createdAt,
   });
 
@@ -29,10 +29,7 @@ class NotificationItem {
 
   /// Periode jadwal yang dimaksud pengingat.
   final DateTime forPeriod;
-  final DateTime? readAt;
   final DateTime createdAt;
-
-  bool get isUnread => readAt == null;
 
   factory NotificationItem.fromJson(Map<String, dynamic> json) {
     return NotificationItem(
@@ -42,21 +39,7 @@ class NotificationItem {
       body: asString(json['body']),
       entryId: json['entryId'] == null ? null : asString(json['entryId']),
       forPeriod: fromYmd(asString(json['forPeriod'])),
-      readAt: asDateOrNull(json['readAt']),
       createdAt: asDate(json['createdAt']),
-    );
-  }
-
-  NotificationItem copyWith({DateTime? readAt}) {
-    return NotificationItem(
-      id: id,
-      kind: kind,
-      title: title,
-      body: body,
-      entryId: entryId,
-      forPeriod: forPeriod,
-      readAt: readAt ?? this.readAt,
-      createdAt: createdAt,
     );
   }
 
@@ -67,22 +50,16 @@ class NotificationItem {
     'body': body,
     'entryId': entryId,
     'forPeriod': toYmd(forPeriod),
-    'readAt': readAt?.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
   };
 }
 
-/// Isi feed pengingat beserta badge belum dibaca.
+/// Isi antrian pengingat beserta jumlah yang belum diklik (badge).
 class NotificationFeed {
-  const NotificationFeed({
-    required this.items,
-    required this.unreadCount,
-    required this.total,
-  });
+  const NotificationFeed({required this.items, required this.unreadCount});
 
   final List<NotificationItem> items;
   final int unreadCount;
-  final int total;
 
   factory NotificationFeed.fromJson(Map<String, dynamic> json) {
     return NotificationFeed(
@@ -90,13 +67,11 @@ class NotificationFeed {
           .map((e) => NotificationItem.fromJson(e as Map<String, dynamic>))
           .toList(),
       unreadCount: asInt(json['unreadCount']),
-      total: asInt(json['total']),
     );
   }
 
   Map<String, dynamic> toJson() => {
     'items': items.map((e) => e.toJson()).toList(),
     'unreadCount': unreadCount,
-    'total': total,
   };
 }

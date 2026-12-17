@@ -79,7 +79,10 @@ class _MainShellState extends State<MainShell> {
             Obx(
               () => AppHeader(
                 onRefresh: _refreshActive,
-                onNotifications: () => showNotificationSheet(context),
+                onNotifications: () => showNotificationSheet(
+                  context,
+                  onOpenOverdue: () => _openSchedules('overdue', 'all'),
+                ),
                 badgeCount: _notifications.unreadCount.value,
               ),
             ),

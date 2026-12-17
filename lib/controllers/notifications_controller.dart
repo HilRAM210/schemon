@@ -1,4 +1,5 @@
-/// Feed pengingat in-app (lonceng header) beserta badge belum dibaca.
+/// Antrian pengingat in-app (lonceng header) beserta badge jumlah yang belum
+/// diklik.
 library;
 
 import 'package:get/get.dart';
@@ -14,14 +15,16 @@ class NotificationsController extends GetxController {
 
   final items = <NotificationItem>[].obs;
   final unreadCount = 0.obs;
-  final total = 0.obs;
   final isLoading = false.obs;
   final isLoadingMore = false.obs;
   final errorMessage = RxnString();
 
   static const pageSize = 50;
 
-  bool get hasMore => items.length < total.value;
+  final _hasMore = false.obs;
+
+  /// Masih ada halaman berikutnya bila halaman terakhir terisi penuh.
+  bool get hasMore => _hasMore.value;
 
   @override
   void onInit() {
@@ -50,7 +53,7 @@ class NotificationsController extends GetxController {
         items.addAll(feed.items);
       }
       unreadCount.value = feed.unreadCount;
-      total.value = feed.total;
+      _hasMore.value = feed.items.length == pageSize;
     } on ApiException catch (error) {
       errorMessage.value = error.message;
     } catch (_) {
@@ -61,36 +64,17 @@ class NotificationsController extends GetxController {
     }
   }
 
-  /// Item dibuka: tandai dibaca lalu kembalikan id jadwal untuk deep-link.
-  /// Kegagalan penandaan tidak menghalangi pembacaan isi pengingat.
-  Future<String?> openItem(NotificationItem item) async {
-    if (item.isUnread) {
-      try {
-        _replace(await _dashboardService.markNotificationRead(item.id));
-      } catch (_) {
-        // Penandaan bisa dicoba lagi saat feed dimuat ulang.
-      }
+  /// Item diklik: konsumsi (langsung hilang dari antrian) lalu kembalikan item
+  /// untuk deep-link. Kegagalan jaringan tidak menghalangi navigasi; antrian
+  /// disegarkan lagi saat sheet dibuka berikutnya.
+  Future<void> consume(NotificationItem item) async {
+    try {
+      await _dashboardService.deleteNotification(item.id);
+    } catch (_) {
+      // Biarkan pemuatan ulang berikutnya menyelaraskan dengan server.
     }
-    return item.entryId;
-  }
-
-  /// Tandai semua pengingat sudah dibaca; gagal akan diteruskan ke pemanggil.
-  Future<void> markAllRead() async {
-    await _dashboardService.markAllRead();
-    final readAt = DateTime.now();
-    items.assignAll([
-      for (final item in items)
-        item.isUnread ? item.copyWith(readAt: readAt) : item,
-    ]);
-    unreadCount.value = 0;
-  }
-
-  /// Hapus satu pengingat dari feed.
-  Future<void> deleteItem(NotificationItem item) async {
-    await _dashboardService.deleteNotification(item.id);
     items.removeWhere((e) => e.id == item.id);
-    if (item.isUnread && unreadCount.value > 0) unreadCount.value--;
-    if (total.value > 0) total.value--;
+    if (unreadCount.value > 0) unreadCount.value--;
   }
 
   /// Hapus semua pengingat (clear all).
@@ -98,16 +82,6 @@ class NotificationsController extends GetxController {
     await _dashboardService.clearNotifications();
     items.clear();
     unreadCount.value = 0;
-    total.value = 0;
-  }
-
-  void _replace(NotificationItem updated) {
-    final index = items.indexWhere((item) => item.id == updated.id);
-    if (index < 0) return;
-    final wasUnread = items[index].isUnread;
-    items[index] = updated;
-    if (wasUnread && updated.readAt != null && unreadCount.value > 0) {
-      unreadCount.value--;
-    }
+    _hasMore.value = false;
   }
 }
