@@ -62,87 +62,106 @@ class _MoneyFieldState extends State<MoneyField> {
         : AppColors.light;
     final compact = widget.fontSize < 20;
     final symbolSize = compact ? 14.0 : 18.0;
+    final radius = BorderRadius.circular(16);
+    final borderColor = widget.hasError
+        ? palette.danger.withValues(alpha: 0.7)
+        : _focused
+        ? palette.primary.withValues(alpha: 0.6)
+        : palette.line;
+    final glowColor = widget.hasError
+        ? palette.danger.withValues(alpha: 0.18)
+        : _focused
+        ? palette.primary.withValues(alpha: 0.2)
+        : null;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: widget.hasError
-              ? palette.danger.withValues(alpha: 0.7)
-              : _focused
-              ? palette.primary.withValues(alpha: 0.6)
-              : palette.line,
+    // Tiga lapisan terpisah (glow, isi+clip, border): satu dekorasi yang
+    // menumpuk isi + border + bayangan beranimasi rawan salah gambar di
+    // Impeller sehingga isi field bocor keluar lengkungan border.
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: glowColor == null
+                    ? null
+                    : [BoxShadow(color: glowColor, blurRadius: 6)],
+              ),
+            ),
+          ),
         ),
-        color: palette.base,
-        boxShadow: widget.hasError
-            ? [
-                BoxShadow(
-                  color: palette.danger.withValues(alpha: 0.18),
-                  blurRadius: 6,
+        ClipRRect(
+          borderRadius: radius,
+          child: Container(
+            color: palette.base,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: compact ? 40 : 48,
+                  child: Text(
+                    widget.currency == Currency.idr ? 'Rp' : r'$',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: symbolSize,
+                      fontWeight: FontWeight.w700,
+                      color: palette.sub,
+                    ),
+                  ),
                 ),
-              ]
-            : _focused
-            ? [
-                BoxShadow(
-                  color: palette.primary.withValues(alpha: 0.2),
-                  blurRadius: 6,
+                Expanded(
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    onChanged: widget.onChanged,
+                    keyboardType: widget.currency == Currency.idr
+                        ? TextInputType.number
+                        : const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      widget.currency == Currency.idr
+                          ? ThousandsInputFormatter()
+                          : DecimalInputFormatter(),
+                    ],
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: widget.fontSize,
+                      fontWeight: FontWeight.w800,
+                      color: palette.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    decoration: InputDecoration(
+                      hintText: '0',
+                      hintStyle: TextStyle(
+                        fontSize: widget.fontSize,
+                        fontWeight: FontWeight.w800,
+                        color: palette.sub.withValues(alpha: 0.4),
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: compact ? 8 : 12,
+                        vertical: compact ? 10 : 12,
+                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
+                  ),
                 ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: compact ? 40 : 48,
-            child: Text(
-              widget.currency == Currency.idr ? 'Rp' : r'$',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: symbolSize,
-                fontWeight: FontWeight.w700,
-                color: palette.sub,
-              ),
-            ),
-          ),
-          Expanded(
-            child: TextField(
-              controller: widget.controller,
-              focusNode: _focusNode,
-              onChanged: widget.onChanged,
-              keyboardType: widget.currency == Currency.idr
-                  ? TextInputType.number
-                  : const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                widget.currency == Currency.idr
-                    ? ThousandsInputFormatter()
-                    : DecimalInputFormatter(),
               ],
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: widget.fontSize,
-                fontWeight: FontWeight.w800,
-                color: palette.ink,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              decoration: InputDecoration(
-                hintText: '0',
-                hintStyle: TextStyle(
-                  fontSize: widget.fontSize,
-                  fontWeight: FontWeight.w800,
-                  color: palette.sub.withValues(alpha: 0.4),
-                ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: compact ? 8 : 12,
-                  vertical: compact ? 10 : 12,
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(color: borderColor),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

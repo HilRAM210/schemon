@@ -28,6 +28,7 @@ import 'package:schemon/services/token_storage.dart';
 import 'package:schemon/services/types_service.dart';
 import 'package:schemon/utils/date_helper.dart';
 import 'package:schemon/views/dashboard/dashboard_page.dart';
+import 'package:schemon/views/widgets/dashboard_entry_card.dart';
 
 Entry _entry(String name) => Entry.fromJson({
   'id': name,
@@ -201,5 +202,16 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Jadwal Terdekat'), findsOneWidget);
+
+    // Kartu khusus Beranda menampilkan tanggal jatuh tempo utuh tanpa
+    // terpotong ellipsis.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DashboardEntryCard), findsOneWidget);
+    expect(
+      find.textContaining(formatDayDate(DateTime(2026, 12, 20))),
+      findsOneWidget,
+    );
   });
 }

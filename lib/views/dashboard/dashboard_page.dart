@@ -18,7 +18,7 @@ import 'calendar_card.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_content_width.dart';
 import '../widgets/app_segmented.dart';
-import '../widgets/entry_card.dart';
+import '../widgets/dashboard_entry_card.dart';
 import '../widgets/pressable.dart';
 import '../widgets/section_header.dart';
 import '../widgets/skeleton.dart';
@@ -152,10 +152,9 @@ class DashboardPage extends StatelessWidget {
                   for (final (index, entry) in data.upcoming.indexed)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: EntryCard(
+                      child: DashboardEntryCard(
                         entry: entry,
                         index: index,
-                        flash: entries.flashEntryId.value == entry.id,
                         onTap: () => showEntryDetailSheet(
                           context,
                           controller: entries,
