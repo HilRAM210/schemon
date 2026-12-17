@@ -576,7 +576,7 @@
       "post": {
         "tags": ["Entries"],
         "summary": "Buat jadwal",
-        "description": "`direction` mengikuti tipe. `mode=open` -> nominal dipaksa 0. `exec=auto` hanya untuk `mode=fixed`. Tipe ber-tenor: `repeat` dipaksa true, `tenorTotal` default dari tipe. `anchorDay` dihitung dari `dueDate`. **Pengingat langsung**: bila hari ini termasuk hari pengingat yang dipilih (selisih ∈ `rem`), notifikasi in-app + FCM terkirim saat itu juga (H-0 hanya bila dipilih; jadwal otomatis diwakili struk \"tercatat otomatis\").",
+        "description": "`direction` mengikuti tipe. `mode=open` -> nominal dipaksa 0. `exec=auto` hanya untuk `mode=fixed`. Tipe ber-tenor: `repeat` dipaksa true, `tenorTotal` default dari tipe. `anchorDay` dihitung dari `dueDate`. **Pengingat langsung**: bila hari ini termasuk hari pengingat yang dipilih (selisih ∈ `rem`), notifikasi in-app + FCM terkirim saat itu juga (H-0 hanya bila dipilih). **Auto-record langsung**: jadwal `exec=auto` yang jatuh tempo <= hari ini (dan >= autoFrom) langsung tercatat saat dibuat — response sudah berisi state setelah tercatat, plus struk \"tercatat otomatis\" terkirim saat itu juga.",
         "requestBody": {
           "required": true,
           "content": {
@@ -633,7 +633,7 @@
       "patch": {
         "tags": ["Entries"],
         "summary": "Ubah jadwal",
-        "description": "Field opsional. Ganti `dueDate` -> `anchorDay` dihitung ulang; manual->auto -> `autoFrom` = hari ini. Jadwal yang SUDAH punya riwayat hanya boleh pindah ke tipe dengan arah & status tenor yang sama (409, code: ENTRY_TYPE_LOCKED).",
+        "description": "Field opsional. Ganti `dueDate` -> `anchorDay` dihitung ulang; manual->auto -> `autoFrom` = hari ini. Jadwal yang SUDAH punya riwayat hanya boleh pindah ke tipe dengan arah & status tenor yang sama (409, code: ENTRY_TYPE_LOCKED). Bila setelah perubahan jadwal otomatis memenuhi syarat jatuh tempo (dueDate <= hari ini, >= autoFrom, != autoSkip), langsung tercatat saat itu juga + struk \"tercatat otomatis\" terkirim.",
         "requestBody": {
           "required": true,
           "content": {
