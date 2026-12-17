@@ -19,7 +19,6 @@ import '../entries/entry_detail_sheet.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_toast.dart';
-import '../widgets/confirm_sheet.dart';
 import '../widgets/skeleton.dart';
 
 /// [onOpenOverdue] dipanggil untuk `overdue_digest` tanpa `entryId` setelah
@@ -162,7 +161,7 @@ class _ClearAllAction extends StatelessWidget {
     return Obx(() {
       if (controller.items.isEmpty) return const SizedBox.shrink();
       return TextButton(
-        onPressed: () => _confirmClear(context),
+        onPressed: () => _clearAll(context),
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           minimumSize: Size.zero,
@@ -181,14 +180,7 @@ class _ClearAllAction extends StatelessWidget {
     });
   }
 
-  Future<void> _confirmClear(BuildContext context) async {
-    final confirmed = await showConfirmSheet(
-      context,
-      title: 'Bersihkan semua pengingat?',
-      message: 'Daftar pengingat dikosongkan. Jadwal dan riwayat tetap ada.',
-      okLabel: 'Bersihkan',
-    );
-    if (confirmed != true || !context.mounted) return;
+  Future<void> _clearAll(BuildContext context) async {
     try {
       await controller.clearAll();
       if (context.mounted) {

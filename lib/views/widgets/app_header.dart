@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 import 'app_logo.dart';
+import '../../utils/app_haptics.dart';
 
 class AppHeader extends StatelessWidget {
   const AppHeader({
@@ -46,7 +47,7 @@ class AppHeader extends StatelessWidget {
         children: [
           const AppLogo(size: 36),
           const SizedBox(width: 8),
-          Flexible(
+          Expanded(
             child: Text(
               'Schemon',
               maxLines: 1,
@@ -58,23 +59,6 @@ class AppHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: palette.primarySoft,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              'beta',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: palette.primary,
-              ),
-            ),
-          ),
-          const Spacer(),
           _HeaderButton(
             tooltip: 'Perbarui',
             icon: Icons.rotate_left,
@@ -121,7 +105,12 @@ class _HeaderButton extends StatelessWidget {
         button: true,
         label: tooltip,
         child: InkWell(
-          onTap: onTap,
+          onTap: onTap == null
+              ? null
+              : () {
+                  AppHaptics.tap();
+                  onTap!();
+                },
           borderRadius: BorderRadius.circular(999),
           child: SizedBox(
             // Area sentuh 44px di header setinggi 60px.

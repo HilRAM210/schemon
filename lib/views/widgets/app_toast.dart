@@ -120,6 +120,20 @@ class _ToastViewState extends State<_ToastView>
             decoration: BoxDecoration(
               color: isDark ? palette.surface : palette.ink,
               borderRadius: BorderRadius.circular(16),
+              // Border tipis + bayangan halus agar toast tetap kebaca saat
+              // muncul di atas sheet yang warnanya senada.
+              border: Border.all(
+                color: isDark
+                    ? palette.line
+                    : Colors.white.withValues(alpha: 0.10),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.18),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: Row(
               children: [

@@ -30,6 +30,7 @@ import '../widgets/type_icon.dart';
 import 'entry_form_sheet.dart';
 import 'entry_history_sheet.dart';
 import 'entry_multi_pay_sheet.dart';
+import '../../utils/app_haptics.dart';
 
 /// Buka sheet detail jadwal. Aksi yang membuka sheet lain (edit, bayar
 /// sekaligus, detail riwayat) menumpuk di atas sheet ini; area bayar dan
@@ -223,6 +224,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
   Future<void> _confirmPay() async {
     final amount = parseAmountInput(_payAmount.text, _entry.currency);
     if (amount <= 0) {
+      AppHaptics.error();
       setState(() {
         _payInvalid = true;
         _actionError = 'Nominal wajib diisi.';
@@ -368,6 +370,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     final today = dateOnly(DateTime.now());
     final needsDate = _entry.needsResumeDate(today);
     if (needsDate && _resumeDate.isBefore(today)) {
+      AppHaptics.error();
       setState(() => _resumeInvalid = true);
       _toast('Pilih tanggal hari ini atau setelahnya');
       return;
@@ -389,6 +392,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
       actions: widget.actions,
     );
     if (result == null || !mounted) return;
+    AppHaptics.success();
     final rootContext = widget.rootContext;
     Navigator.of(context).pop();
     if (!rootContext.mounted) return;
@@ -433,6 +437,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
         _busy = false;
       });
       _loadHistory();
+      AppHaptics.warning();
       _toast(result.message);
     } on ApiException catch (error) {
       if (mounted) {
@@ -501,6 +506,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
     });
     try {
       final result = await widget.controller.deleteEntry(_entry.id);
+      AppHaptics.warning();
       if (!mounted) return;
       final rootContext = widget.rootContext;
       final entryId = _entry.id;
@@ -537,6 +543,11 @@ class _EntryDetailsState extends State<_EntryDetails> {
     });
     try {
       final result = await action();
+      if (tag == 'pay') {
+        AppHaptics.success();
+      } else if (tag == 'delete') {
+        AppHaptics.warning();
+      }
       if (!mounted) return;
       final rootContext = widget.rootContext;
       Navigator.of(context).pop();
@@ -1111,6 +1122,7 @@ class _EntryDetailsState extends State<_EntryDetails> {
         _busy = false;
       });
       _loadHistory();
+      AppHaptics.warning();
       _toast(result.message);
     } on ApiException catch (error) {
       if (mounted) {

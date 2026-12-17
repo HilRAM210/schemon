@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import 'app_bottom_sheet.dart';
 import 'app_segmented.dart';
+import '../../utils/app_haptics.dart';
 
 class AppSelect<T> extends StatelessWidget {
   const AppSelect({
@@ -66,7 +67,10 @@ class AppSelect<T> extends StatelessWidget {
                     trailing: option.value == value
                         ? Icon(Icons.check, size: 18, color: palette.primary)
                         : null,
-                    onTap: () => Navigator.pop(sheetContext, option.value),
+                    onTap: () {
+                      AppHaptics.tap();
+                      Navigator.pop(sheetContext, option.value);
+                    },
                   ),
               ],
             ),

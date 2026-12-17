@@ -18,6 +18,7 @@ import '../widgets/app_date_field.dart';
 import '../widgets/confirm_sheet.dart';
 import '../widgets/money_field.dart';
 import '../widgets/type_icon.dart';
+import '../../utils/app_haptics.dart';
 
 /// Pesan sukses dari API setelah catatan disimpan atau dihapus.
 class HistoryDetailOutcome {
@@ -189,6 +190,7 @@ class _HistoryFormState extends State<_HistoryForm> {
     if (widget.saving.value || widget.deleting.value) return;
     final amount = parseAmountInput(_amount.text, widget.item.currency);
     if (amount <= 0) {
+      AppHaptics.error();
       setState(() => _amountInvalid = true);
       widget.errorText.value = 'Nominal wajib diisi.';
       return;
@@ -234,6 +236,7 @@ class _HistoryFormState extends State<_HistoryForm> {
     widget.errorText.value = null;
     try {
       final result = await widget.actions.deleteHistory(widget.item);
+      AppHaptics.warning();
       if (!mounted) return;
       widget.deleting.value = false;
       Navigator.of(context)

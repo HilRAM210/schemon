@@ -135,7 +135,7 @@ void main() {
     expect(find.text('Pengingat'), findsNothing);
   });
 
-  testWidgets('bersihkan semua lewat konfirmasi', (tester) async {
+  testWidgets('bersihkan semua langsung mengosongkan antrian', (tester) async {
     final service = _StubDashboardService()
       ..items = [_item('n1')]
       ..unreadCount = 1;
@@ -144,13 +144,9 @@ void main() {
     await tester.tap(find.text('Bersihkan semua'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Bersihkan semua pengingat?'), findsOneWidget);
-
-    await tester.tap(find.text('Bersihkan'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
 
     expect(service.clearCalls, 1);
+    expect(find.text('Bersihkan semua pengingat?'), findsNothing);
     expect(find.text('Semua aman'), findsOneWidget);
     expect(find.text('Bersihkan semua'), findsNothing);
 

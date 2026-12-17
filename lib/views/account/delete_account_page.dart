@@ -13,6 +13,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_content_width.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
+import '../../utils/app_haptics.dart';
 
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});
@@ -62,6 +63,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
     setState(() => _submitting = true);
     try {
       await Get.find<AuthController>().deleteAccount('HAPUS');
+      AppHaptics.success();
       // Sukses: AuthController sudah memindahkan ke halaman login.
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -276,14 +278,19 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    onChanged: (value) =>
-                        setState(() => _agreed = value ?? false),
+                    onChanged: (value) {
+                      AppHaptics.tap();
+                      setState(() => _agreed = value ?? false);
+                    },
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _agreed = !_agreed),
+                      onTap: () {
+                        AppHaptics.tap();
+                        setState(() => _agreed = !_agreed);
+                      },
                       child: Text(
                         'Saya mengerti data akan dihapus permanen\u00A0*',
                         style: theme.textTheme.bodyMedium?.copyWith(

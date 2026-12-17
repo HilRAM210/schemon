@@ -12,6 +12,7 @@ import '../../models/api_error.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_toast.dart';
+import '../../utils/app_haptics.dart';
 
 Future<void> showClearSchedulesSheet(
   BuildContext context, {
@@ -72,6 +73,7 @@ class _ClearSchedulesBodyState extends State<_ClearSchedulesBody> {
 
   void _toggleAgreement() {
     if (_locked || _submitting) return;
+    AppHaptics.tap();
     setState(() => _agreed = !_agreed);
   }
 
@@ -80,6 +82,7 @@ class _ClearSchedulesBodyState extends State<_ClearSchedulesBody> {
     setState(() => _submitting = true);
     try {
       final message = await widget.controller.clearAllSchedules();
+      AppHaptics.warning();
       if (!mounted) return;
       final root = widget.rootContext;
       Navigator.of(context).pop();
@@ -171,7 +174,10 @@ class _ClearSchedulesBodyState extends State<_ClearSchedulesBody> {
               ),
               onChanged: _locked || _submitting
                   ? null
-                  : (value) => setState(() => _agreed = value ?? false),
+                  : (value) {
+                      AppHaptics.tap();
+                      setState(() => _agreed = value ?? false);
+                    },
             ),
             const SizedBox(width: 8),
             Expanded(

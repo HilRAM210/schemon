@@ -4,6 +4,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../utils/app_haptics.dart';
+
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
@@ -36,7 +38,12 @@ class _PressableState extends State<Pressable> {
       child: GestureDetector(
         // Opaque: seluruh area ikut menerima tap, bukan hanya isi anaknya.
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                AppHaptics.tap();
+                widget.onTap!();
+              },
         child: AnimatedScale(
           duration: const Duration(milliseconds: 160),
           scale: _pressed ? widget.scale : 1,

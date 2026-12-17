@@ -4,6 +4,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../utils/app_haptics.dart';
+
 class AppSegmentedOption<T> {
   const AppSegmentedOption({
     required this.value,
@@ -35,6 +37,11 @@ class AppSegmented<T> extends StatelessWidget {
 
   /// Varian `seg-fit` dari prototipe: font lebih kecil untuk baris sempit.
   final bool compact;
+
+  void _select(T value) {
+    AppHaptics.tap();
+    onChanged?.call(value);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +104,7 @@ class AppSegmented<T> extends StatelessWidget {
                             selected: option.value == selected,
                             compact: compact,
                             onTap: option.enabled && onChanged != null
-                                ? () => onChanged!(option.value)
+                                ? () => _select(option.value)
                                 : null,
                           ),
                         ),
@@ -113,7 +120,7 @@ class AppSegmented<T> extends StatelessWidget {
                             selected: option.value == selected,
                             compact: compact,
                             onTap: option.enabled && onChanged != null
-                                ? () => onChanged!(option.value)
+                                ? () => _select(option.value)
                                 : null,
                           ),
                         ),

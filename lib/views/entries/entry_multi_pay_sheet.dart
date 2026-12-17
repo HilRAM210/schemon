@@ -15,6 +15,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_select.dart';
 import '../widgets/app_segmented.dart';
 import '../widgets/money_field.dart';
+import '../../utils/app_haptics.dart';
 
 /// Buka sheet bayar sekaligus. Mengembalikan [ActionResult] bila sukses.
 Future<ActionResult?> showEntryMultiPaySheet(
@@ -144,6 +145,7 @@ class _MultiPayFormState extends State<_MultiPayForm> {
     if (widget.saving.value) return;
     final total = parseAmountInput(_total.text, widget.entry.currency);
     if (total <= 0) {
+      AppHaptics.error();
       setState(() => _totalInvalid = true);
       widget.errorText.value = 'Isi total yang dibayar.';
       return;

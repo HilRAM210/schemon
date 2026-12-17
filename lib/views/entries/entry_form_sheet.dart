@@ -29,6 +29,7 @@ import '../widgets/money_field.dart';
 import '../widgets/reminder_chips.dart';
 import '../widgets/stepper_input.dart';
 import '../widgets/type_icon.dart';
+import '../../utils/app_haptics.dart';
 
 /// Buka sheet form tambah/edit jadwal. Mengembalikan `true` bila tersimpan.
 ///
@@ -211,6 +212,7 @@ class _EntryFormState extends State<_EntryForm> {
 
   /// Tampilkan pesan error di footer dan picu animasi shake.
   void _fail(String message) {
+    AppHaptics.error();
     widget.errorText.value = message;
     widget.shakeTick.value = widget.shakeTick.value + 1;
   }

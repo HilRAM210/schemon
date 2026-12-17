@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../utils/app_haptics.dart';
 
 class AppSwitch extends StatelessWidget {
   const AppSwitch({super.key, required this.value, this.onChanged});
@@ -23,7 +24,12 @@ class AppSwitch extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1 : 0.4,
       child: GestureDetector(
-        onTap: enabled ? () => onChanged!(!value) : null,
+        onTap: enabled
+            ? () {
+                AppHaptics.tap();
+                onChanged!(!value);
+              }
+            : null,
         behavior: HitTestBehavior.opaque,
         // Padding luar memperluas area sentuh tanpa mengubah ukuran visual.
         child: Padding(
