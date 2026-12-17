@@ -35,8 +35,9 @@ class StepperInput extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(9),
         child: SizedBox(
-          width: 32,
-          height: 32,
+          // Area sentuh 44px; ikon tetap kecil di tengah.
+          width: 44,
+          height: 44,
           child: Icon(
             icon,
             size: 16,

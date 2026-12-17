@@ -701,13 +701,17 @@ class _TypeFormState extends State<_TypeForm> {
             child: Column(
               children: [
                 const SizedBox(height: 12),
-                GridView.count(
-                  crossAxisCount: 7,
+                GridView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 1,
+                  // Lebar sel maksimum membuat kolom bertambah di layar lebar
+                  // (7 kolom di ponsel, lebih banyak di tablet).
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 46,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    childAspectRatio: 1,
+                  ),
                   children: [
                     for (final icon in typeIcons.entries)
                       InkWell(
@@ -1135,28 +1139,36 @@ class _ColorDot extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 150),
-        scale: selected ? 1.1 : 1,
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: Theme.of(context).colorScheme.surface,
-                      spreadRadius: 2,
-                    ),
-                    BoxShadow(color: color, spreadRadius: 4),
-                  ]
-                : null,
+      behavior: HitTestBehavior.opaque,
+      // Area sentuh 40px; bulatan warna tetap 32px di tengah.
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Center(
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 150),
+            scale: selected ? 1.1 : 1,
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: Theme.of(context).colorScheme.surface,
+                          spreadRadius: 2,
+                        ),
+                        BoxShadow(color: color, spreadRadius: 4),
+                      ]
+                    : null,
+              ),
+              child: selected
+                  ? const Icon(Icons.check, size: 16, color: Colors.white)
+                  : null,
+            ),
           ),
-          child: selected
-              ? const Icon(Icons.check, size: 16, color: Colors.white)
-              : null,
         ),
       ),
     );

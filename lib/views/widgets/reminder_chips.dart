@@ -23,27 +23,40 @@ class ReminderChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 4,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      mainAxisExtent: 36,
-      children: [
-        for (var day = 0; day <= 7; day++)
-          _RemChip(
-            day: day,
-            selected: selected.contains(day),
-            enabled: day <= max,
-            onTap: () {
-              final next = List<int>.from(selected);
-              next.contains(day) ? next.remove(day) : next.add(day);
-              next.sort((a, b) => b.compareTo(a));
-              onChanged(next);
-            },
+    // Tinggi chip mengikuti skala teks (terbatas) dan kolom menambah di layar
+    // lebar: 4 kolom di ponsel, sampai 8 kolom di tablet.
+    final scale = MediaQuery.textScalerOf(context)
+        .scale(1)
+        .clamp(1.0, 1.3)
+        .toDouble();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = (constraints.maxWidth / 64).floor().clamp(4, 8);
+        return GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            mainAxisExtent: 36 * scale,
           ),
-      ],
+          children: [
+            for (var day = 0; day <= 7; day++)
+              _RemChip(
+                day: day,
+                selected: selected.contains(day),
+                enabled: day <= max,
+                onTap: () {
+                  final next = List<int>.from(selected);
+                  next.contains(day) ? next.remove(day) : next.add(day);
+                  next.sort((a, b) => b.compareTo(a));
+                  onChanged(next);
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 }

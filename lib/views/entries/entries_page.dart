@@ -614,8 +614,8 @@ class _FilterButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 46,
-        height: 46,
+        width: 48,
+        height: 48,
         decoration: BoxDecoration(
           color: active ? palette.primarySoft : palette.surface,
           borderRadius: BorderRadius.circular(12),

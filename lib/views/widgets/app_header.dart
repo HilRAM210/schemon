@@ -117,8 +117,9 @@ class _HeaderButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(999),
           child: SizedBox(
-            width: 40,
-            height: 40,
+            // Area sentuh 44px di header setinggi 60px.
+            width: 44,
+            height: 44,
             child: Stack(
               clipBehavior: Clip.none,
               children: [

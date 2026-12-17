@@ -27,11 +27,17 @@ class SchemonApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
-      // Tap di luar input (termasuk di latar sheet) menutup keyboard.
-      builder: (context, child) => GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: child,
+      // Tap di luar input (termasuk di latar sheet) menutup keyboard dan
+      // batasi pembesaran teks sistem agar tata letak tetap utuh di layar
+      // sempit.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        minScaleFactor: 1.0,
+        maxScaleFactor: 1.3,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: child,
+        ),
       ),
       initialBinding: InitialBinding(),
       initialRoute: AppPages.initial,

@@ -4,7 +4,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
+import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_colors.dart';
 
 OverlayEntry? _current;
@@ -90,10 +92,15 @@ class _ToastViewState extends State<_ToastView>
         : AppColors.light;
     final isDark = theme.brightness == Brightness.dark;
 
+    // Bottom nav hanya ada di shell (route home); di layar lain (login) toast
+    // cukup dekat ke tepi bawah. Di atas sheet route tetap home sehingga
+    // posisinya tetap bersih di atas footer.
+    final offset = Get.currentRoute == AppRoutes.home ? 78 : 24;
+
     return Positioned(
       left: 12,
       right: 12,
-      bottom: MediaQuery.of(context).viewPadding.bottom + 78,
+      bottom: MediaQuery.of(context).viewPadding.bottom + offset,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {
