@@ -82,10 +82,26 @@ class EntriesController extends GetxController {
   };
 
   bool get isFiltered =>
-      _search.isNotEmpty ||
+      hasQuery.value ||
       status.value != 'all' ||
       direction.value != 'all' ||
       selectedTypeIds.isNotEmpty;
+
+  /// Indeks perubahan data akibat filter/pencarian; tampilan memakainya untuk
+  /// animasi perpindahan dan mereset posisi gulir.
+  final listEpoch = 0.obs;
+
+  String _loadedSignature = '';
+
+  /// Kombinasi filter yang cocok dengan data yang sedang tampil. Query
+  /// pencarian sengaja dikecualikan agar hasil ketikan tidak berkedip.
+  String get _signature =>
+      '${status.value}|${direction.value}|${sort.value}|'
+      '${selectedTypeIds.join(',')}';
+
+  /// `true` bila data yang tampil belum sesuai dengan filter aktif, mis. baru
+  /// pindah antar filter cepat dan hasil barunya belum datang.
+  bool get dataStale => _loadedSignature != _signature;
 
   @override
   void onInit() {
@@ -99,11 +115,54 @@ class EntriesController extends GetxController {
   void setSearch(String value) {
     _search = value;
     hasQuery.value = value.isNotEmpty;
-    _searchTimer?.cancel();
-    _searchTimer = Timer(const Duration(milliseconds: 300), () => load());
+    _cancelSearch();
+    _searchTimer = Timer(const Duration(milliseconds: 300), () {
+      _searchTimer = null;
+      load(animate: true);
+    });
   }
 
-  Future<void> load({bool reset = true}) async {
+  /// Hapus pencarian dan muat ulang saat itu juga (tombol silang).
+  void clearSearch() {
+    _cancelSearch();
+    _search = '';
+    hasQuery.value = false;
+    load(animate: true);
+  }
+
+  /// Filter cepat bar atas: terapkan status dan muat ulang saat itu juga
+  /// (tanpa jeda pencarian).
+  void applyQuickFilter(String value) {
+    _cancelSearch();
+    _search = '';
+    hasQuery.value = false;
+    status.value = value;
+    direction.value = 'all';
+    selectedTypeIds.clear();
+    load(animate: true);
+  }
+
+  /// Hapus semua filter dan pencarian, lalu muat ulang tanpa jeda.
+  void clearFilters() {
+    _cancelSearch();
+    _search = '';
+    hasQuery.value = false;
+    status.value = 'all';
+    direction.value = 'all';
+    sort.value = 'due';
+    selectedTypeIds.clear();
+    load(animate: true);
+  }
+
+  void _cancelSearch() {
+    _searchTimer?.cancel();
+    _searchTimer = null;
+  }
+
+  /// Muat daftar. [animate] menandai hasil gantian yang perlu dianimasikan
+  /// tampilan (ganti filter/pencarian); tarik-refresh dan "Muat lebih banyak"
+  /// tidak memakainya.
+  Future<void> load({bool reset = true, bool animate = false}) async {
     if (reset) {
       _generation++;
       isLoadingMore.value = false;
@@ -168,7 +227,11 @@ class EntriesController extends GetxController {
         total.value = result.total;
         hasMore.value = result.hasMore;
       }
-      if (reset) unawaited(_loadDoneMatchCount(generation));
+      if (reset) {
+        _loadedSignature = _signature;
+        if (animate) listEpoch.value++;
+        unawaited(_loadDoneMatchCount(generation));
+      }
     } on ApiException catch (error) {
       if (generation == _generation) errorMessage.value = error.message;
     } catch (_) {

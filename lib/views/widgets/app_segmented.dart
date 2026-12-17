@@ -1,6 +1,5 @@
 /// Segmented control ala prototipe (.seg): pilihan berjajar dalam kotak
-/// membulat, yang terpilih memakai latar surface, teks primary, dan bayangan
-/// tipis.
+/// membulat dengan satu pill yang meluncur mulus ke segmen terpilih.
 library;
 
 import 'package:flutter/material.dart';
@@ -40,32 +39,71 @@ class AppSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          for (final (index, option) in options.indexed)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: index == options.length - 1 ? 0 : 2,
+    const gap = 2.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Pill meluncur butuh lebar pasti; di ruang tak terbatas tampil tanpa
+        // pill (segmen tetap bisa dipilih).
+        final finite = constraints.maxWidth.isFinite;
+        final segmentWidth = finite
+            ? (constraints.maxWidth - 6 - gap * (options.length - 1)) /
+                  options.length
+            : 0.0;
+        final index = options.indexWhere((o) => o.value == selected);
+        return Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Stack(
+            children: [
+              if (finite && index >= 0)
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  left: index * (segmentWidth + gap),
+                  top: 0,
+                  bottom: 0,
+                  width: segmentWidth,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(9),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x1F0F172A),
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                child: _Segment<T>(
-                  option: option,
-                  selected: option.value == selected,
-                  compact: compact,
-                  onTap: option.enabled && onChanged != null
-                      ? () => onChanged!(option.value)
-                      : null,
-                ),
+              Row(
+                children: [
+                  for (final (index, option) in options.indexed)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          right: index == options.length - 1 ? 0 : gap,
+                        ),
+                        child: _Segment<T>(
+                          option: option,
+                          selected: option.value == selected,
+                          compact: compact,
+                          onTap: option.enabled && onChanged != null
+                              ? () => onChanged!(option.value)
+                              : null,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ),
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -96,44 +134,36 @@ class _Segment<T> extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
+      child: AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 150),
-        padding: EdgeInsets.symmetric(horizontal: 6, vertical: compact ? 6 : 8),
-        decoration: BoxDecoration(
-          color: selected ? theme.colorScheme.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x1F0F172A),
-                    blurRadius: 4,
-                    offset: Offset(0, 1),
-                  ),
-                ]
-              : null,
+        style: TextStyle(
+          fontSize: compact ? 12.5 : 13,
+          fontWeight: FontWeight.w600,
+          color: color,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (option.icon != null) ...[
-              Icon(option.icon, size: 14, color: color),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(
-                option.label,
-                maxLines: 1,
-                overflow: TextOverflow.clip,
-                softWrap: false,
-                style: TextStyle(
-                  fontSize: compact ? 12.5 : 13,
-                  fontWeight: FontWeight.w600,
-                  color: color,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 6,
+            vertical: compact ? 6 : 8,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (option.icon != null) ...[
+                Icon(option.icon, size: 14, color: color),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  option.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  softWrap: false,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
