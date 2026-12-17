@@ -240,11 +240,9 @@ class _EntriesPageState extends State<EntriesPage> {
                     : controller.entries.isEmpty;
                 final loading = controller.isLoading.value;
                 final stale = controller.dataStale;
-                final epoch = controller.listEpoch.value;
                 if (controller.errorMessage.value != null && listEmpty) {
                   return SwapFade(
                     tag: 'error',
-                    epoch: epoch,
                     child: StateView.error(
                       controller.errorMessage.value!,
                       onRetry: controller.load,
@@ -256,7 +254,6 @@ class _EntriesPageState extends State<EntriesPage> {
                   // yang menyesatkan.
                   return SwapFade(
                     tag: 'loading',
-                    epoch: epoch,
                     child: ListView(
                       physics: const NeverScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -269,7 +266,6 @@ class _EntriesPageState extends State<EntriesPage> {
                 if (listEmpty) {
                   return SwapFade(
                     tag: 'empty',
-                    epoch: epoch,
                     child: RefreshIndicator(
                       onRefresh: controller.load,
                       child: ListView(
@@ -309,94 +305,88 @@ class _EntriesPageState extends State<EntriesPage> {
                 final flashId = controller.flashEntryId.value;
                 return SwapFade(
                   tag: 'list',
-                  epoch: epoch,
-                  child: AnimatedOpacity(
-                    // Konten lama diredupkan selama hasil filter baru dimuat.
-                    opacity: stale && loading ? 0.55 : 1,
-                    duration: const Duration(milliseconds: 140),
-                    child: Stack(
-                      children: [
-                        RefreshIndicator(
-                          onRefresh: controller.load,
-                          child: ListView.builder(
-                            controller: _scroll,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                            itemCount:
-                                rows.length +
-                                (hasError ? 1 : 0) +
-                                2, // footer pagination + hint selesai
-                            itemBuilder: (context, index) {
-                              if (hasError && index == 0) {
-                                return _InlineError(
-                                  message: controller.errorMessage.value!,
-                                );
-                              }
-                              final rowIndex = index - (hasError ? 1 : 0);
-                              if (rowIndex == rows.length) {
-                                return _Pager(controller: controller);
-                              }
-                              if (rowIndex == rows.length + 1) {
-                                return _showDoneHint(controller)
-                                    ? _DoneHint(controller: controller)
-                                    : const SizedBox.shrink();
-                              }
-                              return _buildRow(
-                                context,
-                                rows[rowIndex],
-                                rowIndex,
-                                flashId,
+                  child: Stack(
+                    children: [
+                      RefreshIndicator(
+                        onRefresh: controller.load,
+                        child: ListView.builder(
+                          controller: _scroll,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                          itemCount:
+                              rows.length +
+                              (hasError ? 1 : 0) +
+                              2, // footer pagination + hint selesai
+                          itemBuilder: (context, index) {
+                            if (hasError && index == 0) {
+                              return _InlineError(
+                                message: controller.errorMessage.value!,
                               );
-                            },
-                          ),
+                            }
+                            final rowIndex = index - (hasError ? 1 : 0);
+                            if (rowIndex == rows.length) {
+                              return _Pager(controller: controller);
+                            }
+                            if (rowIndex == rows.length + 1) {
+                              return _showDoneHint(controller)
+                                  ? _DoneHint(controller: controller)
+                                  : const SizedBox.shrink();
+                            }
+                            return _buildRow(
+                              context,
+                              rows[rowIndex],
+                              rowIndex,
+                              flashId,
+                            );
+                          },
                         ),
-                        Positioned(
-                          right: 16,
-                          bottom: 16,
-                          child: AnimatedScale(
+                      ),
+                      Positioned(
+                        right: 16,
+                        bottom: 16,
+                        child: AnimatedScale(
+                          duration: const Duration(milliseconds: 200),
+                          scale: _showTop ? 1 : 0.6,
+                          child: AnimatedOpacity(
                             duration: const Duration(milliseconds: 200),
-                            scale: _showTop ? 1 : 0.6,
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 200),
-                              opacity: _showTop ? 1 : 0,
-                              child: IgnorePointer(
-                                ignoring: !_showTop,
-                                child: Pressable(
-                                  onTap: () => _scroll.animateTo(
-                                    0,
-                                    duration: const Duration(milliseconds: 350),
-                                    curve: Curves.easeOut,
-                                  ),
-                                  child: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.surface,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: theme.colorScheme.outlineVariant,
+                            opacity: _showTop ? 1 : 0,
+                            child: IgnorePointer(
+                              ignoring: !_showTop,
+                              child: Pressable(
+                                onTap: () => _scroll.animateTo(
+                                  0,
+                                  duration: const Duration(milliseconds: 350),
+                                  curve: Curves.easeOut,
+                                ),
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.surface,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: theme.colorScheme.outlineVariant,
+                                    ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x0A0F172A),
+                                        blurRadius: 16,
+                                        offset: Offset(0, 5),
                                       ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x0A0F172A),
-                                          blurRadius: 16,
-                                          offset: Offset(0, 5),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(
-                                      Icons.arrow_upward,
-                                      size: 18,
-                                      color: theme.colorScheme.primary,
-                                    ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_upward,
+                                    size: 18,
+                                    color: theme.colorScheme.primary,
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 );
               }),

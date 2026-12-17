@@ -1,24 +1,18 @@
-/// Pergantian isi dengan fade: konten lama memudar keluar, konten baru memudar
-/// masuk. Berurutan (bukan crossfade) agar cukup satu ScrollView yang hidup
-/// sehingga controller gulir tidak pernah terpasang ganda.
+/// Pergantian jenis konten (tag berbeda) dengan fade singkat: konten lama
+/// memudar keluar lalu konten baru memudar masuk. Berurutan (bukan
+/// crossfade) agar cukup satu ScrollView yang hidup sehingga controller
+/// gulir tidak pernah terpasang ganda. Pergantian isi di jenis yang sama
+/// langsung ditampilkan tanpa fade karena kartu punya animasi masuk sendiri.
 library;
 
 import 'package:flutter/material.dart';
 
 class SwapFade extends StatefulWidget {
-  const SwapFade({
-    super.key,
-    required this.tag,
-    required this.epoch,
-    required this.child,
-  });
+  const SwapFade({super.key, required this.tag, required this.child});
 
-  /// Jenis isi (mis. 'list', 'loading', 'error', 'empty'). Pergantian tag
-  /// memicu fade walau [epoch] tidak berubah.
+  /// Jenis isi (mis. 'list', 'loading', 'error', 'empty'). Perubahan tag
+  /// memicu fade; perubahan [child] saja langsung diganti.
   final String tag;
-
-  /// Naik saat data baru tiba akibat ganti filter/pencarian.
-  final int epoch;
 
   final Widget child;
 
@@ -38,10 +32,16 @@ class _SwapFadeState extends State<SwapFade>
     Tween<double>(begin: 1, end: 0),
   );
 
-  late Widget _shown = widget.child;
-  late String _tag = widget.tag;
-  late int _epoch = widget.epoch;
+  late Widget _shown;
+  late String _tag;
   Widget? _incoming;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.child;
+    _tag = widget.tag;
+  }
 
   @override
   void didUpdateWidget(SwapFade oldWidget) {
@@ -50,15 +50,14 @@ class _SwapFadeState extends State<SwapFade>
       // Masih dalam transisi; cukup perbarui target gantian terbaru.
       _incoming = widget.child;
       _tag = widget.tag;
-      _epoch = widget.epoch;
       return;
     }
-    if (widget.tag == _tag && widget.epoch == _epoch) {
+    if (widget.tag == _tag) {
+      // Jenis isi sama: ganti langsung tanpa fade.
       _shown = widget.child;
       return;
     }
     _tag = widget.tag;
-    _epoch = widget.epoch;
     _incoming = widget.child;
     // Konten lama memudar keluar lebih dulu; gantian terjadi saat animasi
     // selesai. Bila animasi berjalan, diteruskan dari posisi saat ini supaya
