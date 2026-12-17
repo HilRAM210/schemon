@@ -42,6 +42,9 @@ Future<void> showNotificationSheet(
       ),
     ),
     headerAction: _ClearAllAction(controller: controller),
+    // Footer kosong: garis pemisah + ruang napas bawah agar sheet tidak
+    // terlihat terlalu pendek dan polos, terutama saat antrian kosong.
+    footer: const SizedBox(height: 4),
     builder: (sheetContext) => _NotificationFeed(
       controller: controller,
       sheetContext: sheetContext,
