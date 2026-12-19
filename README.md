@@ -77,16 +77,7 @@ tidak memuat logika bisnis.
   dikirim server terbatch 07:00 sesuai zona waktu user.
 - **Tema:** terang / gelap / sistem, mengikuti preferensi pengguna di akun.
 
-## Konfigurasi
+## Instalasi
 
-| Nilai | Lokasi |
-|---|---|
-| Base URL API | `lib/utils/constants.dart` (`kBaseUrl`) |
-| Web client ID Google (audience ID token) | `lib/utils/constants.dart` (`kGoogleServerClientId`) |
-| Package Android | `com.schemon.app` (`android/app/build.gradle.kts`) |
-| Signing rilis | `android/key.properties` (tidak disimpan di git) |
-
-Catatan: `kGoogleServerClientId` harus web client OAuth dari proyek Google Cloud
-`schemon-517412`. Jangan diganti dengan client ID dari `google-services.json`,
-karena proyek FCM berbeda dengan proyek OAuth, dan server memvalidasi audience
-ID token.
+Unduh aplikasi dan lihat informasi lengkap Schemon di
+[schemon.hilram.com](https://schemon.hilram.com).
