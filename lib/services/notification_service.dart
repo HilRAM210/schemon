@@ -33,6 +33,17 @@ const AndroidNotificationChannel _channel = AndroidNotificationChannel(
   importance: Importance.high,
 );
 
+/// Uraian payload notifikasi lokal (`kind|entryId`) menjadi `(kind, entryId)`.
+/// `null` bila payload kosong atau tanpa jenis.
+(String, String?)? parseNotificationPayload(String? payload) {
+  if (payload == null || payload.isEmpty) return null;
+  final separator = payload.indexOf('|');
+  final kind = separator < 0 ? payload : payload.substring(0, separator);
+  if (kind.isEmpty) return null;
+  final rawEntry = separator < 0 ? '' : payload.substring(separator + 1);
+  return (kind, rawEntry.isEmpty ? null : rawEntry);
+}
+
 /// Handler pesan saat aplikasi mati. Pesan `notification` ditampilkan sistem
 /// secara otomatis; cukup pastikan Firebase siap untuk pesan `data`.
 @pragma('vm:entry-point')
@@ -106,7 +117,17 @@ class NotificationService {
       FirebaseMessaging.onMessage.listen(_onForegroundMessage);
       FirebaseMessaging.onMessageOpenedApp.listen((m) => _handleTap(m.data));
       final initial = await FirebaseMessaging.instance.getInitialMessage();
-      if (initial != null) _handleTap(initial.data);
+      if (initial != null) {
+        _handleTap(initial.data);
+      } else {
+        // Notifikasi lokal (pemicu event saat foreground) yang membuka app
+        // dari keadaan mati: payload-nya tidak lewat callback biasa, harus
+        // dibaca dari launch details plugin.
+        final launch = await _local.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp ?? false) {
+          _handleLocalPayload(launch?.notificationResponse?.payload);
+        }
+      }
 
       // onRegistered terpicu saat startup/sinkron rutin dan saat FID berganti,
       // jadi cukup teruskan setiap event ke server agar daftar device selalu
@@ -187,16 +208,22 @@ class NotificationService {
   }
 
   void _onLocalNotificationTap(NotificationResponse response) {
-    final payload = response.payload;
-    if (payload == null) return;
-    final parts = payload.split('|');
-    final entryId = parts.length > 1 && parts[1].isNotEmpty ? parts[1] : null;
-    onTap?.call(parts.first, entryId);
+    _handleLocalPayload(response.payload);
+  }
+
+  void _handleLocalPayload(String? payload) {
+    final parsed = parseNotificationPayload(payload);
+    if (parsed == null) return;
+    _dispatchTap(parsed.$1, parsed.$2);
   }
 
   void _handleTap(Map<String, dynamic> data) {
     final kind = data['kind']?.toString() ?? 'reminder';
     final entryId = data['entryId']?.toString();
+    _dispatchTap(kind, entryId);
+  }
+
+  void _dispatchTap(String kind, String? entryId) {
     if (_onTap == null) {
       _pendingTap = (kind, entryId);
       return;
