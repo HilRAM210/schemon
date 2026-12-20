@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:schemon/models/entry.dart';
 import 'package:schemon/views/widgets/entry_card.dart';
@@ -103,6 +104,47 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Tagihan Listrik'), findsOneWidget);
     expect(_fadeValue(tester), 1.0);
+  });
+
+  testWidgets('kartu terlambat: tanggal utuh di layar sempit dan teks besar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: EntryCard(
+            entry: _entry(status: 'overdue'),
+            index: 0,
+            hideChip: true,
+          ),
+        ),
+      ),
+    );
+    await _pumpSettled(tester);
+
+    expect(tester.takeException(), isNull);
+    final meta = find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText().contains('20 Des'),
+    );
+    expect(meta, findsOneWidget);
+    // Kolom kanan dibatasi 40% sehingga baris meta tetap punya ruang layak
+    // (bukan tersisa ~8px seperti saat kolom kanan merebut hampir semua).
+    final paragraph = tester.renderObject<RenderParagraph>(meta);
+    expect(paragraph.size.width, greaterThan(100));
+    // Tanggal jadi span pertama; ellipsis hanya boleh memakan tipe/label
+    // sesudahnya.
+    final rich = tester.widget<RichText>(meta);
+    final spans = (rich.text as TextSpan).children!;
+    expect(spans.first.toPlainText(), contains('20 Des'));
   });
 
   testWidgets('kartu tetap tampil walau animasi dimulai saat ticker tab mati', (

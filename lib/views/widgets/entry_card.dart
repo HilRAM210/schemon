@@ -200,96 +200,113 @@ class _EntryCardState extends State<EntryCard>
             opacity: done ? 0.7 : 1,
             child: Padding(
               padding: EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  TypeIcon.fromSummary(widget.entry.type, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.entry.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: done
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.onSurface,
-                          ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // Kolom kanan maksimal 40% lebar baris agar kolom kiri
+                  // (nama + tanggal + tipe) selalu punya ruang cukup; nominal
+                  // dan chip mengecil sendiri bila terlalu panjang.
+                  final maxRight = constraints.maxWidth * 0.4;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      TypeIcon.fromSummary(widget.entry.type, size: 40),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.entry.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: done
+                                    ? theme.colorScheme.onSurfaceVariant
+                                    : theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            _MetaRow(
+                              entry: widget.entry,
+                              hideDate: widget.hideDate,
+                              canAuto: canAuto,
+                              chipHidden: chipHidden,
+                            ),
+                            if (widget.entry.tenorTotal != null) ...[
+                              const SizedBox(height: 6),
+                              TenorBar(
+                                progress:
+                                    widget.entry.paidCount /
+                                    widget.entry.tenorTotal!,
+                                label:
+                                    '${widget.entry.paidCount}/${widget.entry.tenorTotal}',
+                              ),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        _MetaRow(
-                          entry: widget.entry,
-                          hideDate: widget.hideDate,
-                          canAuto: canAuto,
-                          chipHidden: chipHidden,
-                        ),
-                        if (widget.entry.tenorTotal != null) ...[
-                          const SizedBox(height: 6),
-                          TenorBar(
-                            progress:
-                                widget.entry.paidCount /
-                                widget.entry.tenorTotal!,
-                            label:
-                                '${widget.entry.paidCount}/${widget.entry.tenorTotal}',
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        isOpen
-                            ? Text(
-                                'Terbuka',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  fontStyle: FontStyle.italic,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              )
-                            : FittedBox(
+                      ),
+                      const SizedBox(width: 12),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxRight),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            isOpen
+                                ? Text(
+                                    'Terbuka',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      fontStyle: FontStyle.italic,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  )
+                                : FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: AmountText(
+                                      amount: widget.entry.amount,
+                                      currency: widget.entry.currency,
+                                      direction: widget.entry.direction,
+                                      signed: false,
+                                      prefix:
+                                          widget.entry.mode ==
+                                              EntryMode.estimate
+                                          ? '±'
+                                          : null,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
+                            const SizedBox(height: 6),
+                            if (chipHidden)
+                              canAuto
+                                  ? const StatusChip(kind: StatusChipKind.auto)
+                                  : const SizedBox.shrink()
+                            else
+                              FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerRight,
-                                child: AmountText(
-                                  amount: widget.entry.amount,
-                                  currency: widget.entry.currency,
-                                  direction: widget.entry.direction,
-                                  signed: false,
-                                  prefix:
-                                      widget.entry.mode == EntryMode.estimate
-                                      ? '±'
-                                      : null,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                                child: widget.entry.stopped != null
+                                    ? const StatusChip(
+                                        kind: StatusChipKind.stopped,
+                                      )
+                                    : StatusChip.fromStatus(
+                                        widget.entry.status,
+                                        tenor: widget.entry.tenorTotal != null,
+                                      ),
                               ),
-                        const SizedBox(height: 6),
-                        if (chipHidden)
-                          canAuto
-                              ? const StatusChip(kind: StatusChipKind.auto)
-                              : const SizedBox.shrink()
-                        else
-                          widget.entry.stopped != null
-                              ? const StatusChip(kind: StatusChipKind.stopped)
-                              : StatusChip.fromStatus(
-                                  widget.entry.status,
-                                  tenor: widget.entry.tenorTotal != null,
-                                ),
-                      ],
-                    ),
-                  ),
-                ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -315,61 +332,62 @@ class _MetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
+    final overdue =
+        entry.status == EntryStatus.overdue && entry.stopped == null;
+    final dateColor = overdue
+        ? palette.danger
+        : theme.colorScheme.onSurfaceVariant;
     final metaStyle = theme.textTheme.bodySmall?.copyWith(
       fontSize: 12.5,
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final showAuto = canAuto && !chipHidden;
+    final hasType = entry.type.name.isNotEmpty;
+    // Satu kesatuan teks dengan tanggal di depan: ellipsis memakan ujung
+    // (tipe, label otomatis) sehingga tanggal tetap utuh di kartu Terlambat.
     return Row(
       children: [
         if (!hideDate) ...[
-          Icon(
-            Icons.calendar_today_outlined,
-            size: 12,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          Icon(Icons.calendar_today_outlined, size: 12, color: dateColor),
           const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              formatDayDate(entry.dueDate),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: metaStyle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            width: 1,
-            height: 12,
-            color: theme.colorScheme.outlineVariant,
-          ),
-          const SizedBox(width: 6),
         ],
-        Flexible(
-          child: Text(
-            entry.type.name,
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              style: metaStyle,
+              children: [
+                if (!hideDate) ...[
+                  TextSpan(
+                    text: formatDayDate(entry.dueDate),
+                    style: TextStyle(
+                      color: dateColor,
+                      fontWeight: overdue ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                  if (hasType || showAuto) const TextSpan(text: ' · '),
+                ],
+                if (hasType) ...[
+                  TextSpan(text: entry.type.name),
+                  if (showAuto) const TextSpan(text: ' · '),
+                ],
+                if (showAuto)
+                  TextSpan(
+                    text: 'Otomatis',
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: metaStyle,
+            softWrap: false,
           ),
         ),
-        // Label otomatis inline hanya saat chip status sedang tampil; saat
-        // chip tersembunyi, label "Otomatis" tampil sebagai chip di kanan.
-        if (canAuto && !chipHidden) ...[
-          const SizedBox(width: 6),
-          Icon(Icons.bolt, size: 12, color: theme.colorScheme.primary),
-          const SizedBox(width: 1),
-          Flexible(
-            child: Text(
-              'Otomatis',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: metaStyle?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ],
     );
   }
