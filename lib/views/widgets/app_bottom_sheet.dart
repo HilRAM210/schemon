@@ -119,7 +119,22 @@ class _SheetShellState extends State<_SheetShell>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final maxHeight = MediaQuery.of(context).size.height * 0.9;
+    final media = MediaQuery.of(context);
+    // Ruang yang benar-benar tersedia di atas keyboard. Sisakan jarak atas
+    // untuk status bar + header aplikasi (60dp) + napas 8dp agar sheet tidak
+    // mentok ke y=0 dan menutupi header saat keyboard terbuka.
+    final available = math.max(
+      0.0,
+      media.size.height - media.viewInsets.bottom,
+    );
+    final headerGap = math.min(
+      media.viewPadding.top + 60 + 8,
+      available * 0.35,
+    );
+    final maxHeight = math.max(
+      0.0,
+      math.min(available - headerGap, available * 0.9),
+    );
 
     return ValueListenableBuilder<double>(
       valueListenable: _dragOffset,
