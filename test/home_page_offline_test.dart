@@ -107,9 +107,7 @@ UserStats _stats() => UserStats(
 void main() {
   tearDown(Get.reset);
 
-  testWidgets('tema tetap bisa diganti offline dan memberi info pending', (
-    tester,
-  ) async {
+  testWidgets('tema tetap bisa diganti offline tanpa toast', (tester) async {
     final storage = _MemoryTokenStorage();
     Get.put<TokenStorage>(storage);
     final controller = HomeController(_FakeUserService(_user(), _stats()));
@@ -139,13 +137,8 @@ void main() {
     expect(controller.themePending.value, isTrue);
     expect(storage.theme, ThemePref.dark);
     expect(storage.pendingTheme, isTrue);
-    expect(
-      find.textContaining('akan disinkronkan saat online'),
-      findsOneWidget,
-    );
-
-    // Tunggu toast info (long = 6 detik) habis agar tidak ada timer menggantung.
-    await tester.pump(const Duration(seconds: 7));
+    expect(find.textContaining('akan disinkronkan'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('dialog logout offline menyebut sesi dicabut saat online', (

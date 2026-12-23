@@ -23,8 +23,7 @@ class HomeController extends GetxController {
 
   static const _profileResource = 'profile';
   static const _profileId = 'me';
-  static const offlineWriteMessage =
-      'Perlu koneksi internet untuk mengubah pengaturan ini.';
+  static const offlineWriteMessage = 'Perlu koneksi internet.';
 
   final UserService _service;
   final OfflineStore? offlineStore;

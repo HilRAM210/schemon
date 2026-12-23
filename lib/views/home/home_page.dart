@@ -661,8 +661,9 @@ class _AppearanceCard extends StatelessWidget {
                     onChanged: (value) async {
                       final messenger = ScaffoldMessenger.of(context);
                       final ok = await controller.setTheme(value);
-                      if (!context.mounted) return;
-                      if (!ok) {
+                      // Offline tetap sukses lokal tanpa toast; hanya gagal
+                      // non-jaringan yang perlu diberi tahu.
+                      if (!ok && context.mounted) {
                         messenger.showSnackBar(
                           SnackBar(
                             content: Text(
@@ -670,13 +671,6 @@ class _AppearanceCard extends StatelessWidget {
                                   'Tema gagal disimpan. Coba lagi.',
                             ),
                           ),
-                        );
-                      } else if (controller.themePending.value) {
-                        showAppToast(
-                          context,
-                          'Tema tersimpan di perangkat, akan disinkronkan '
-                          'saat online.',
-                          long: true,
                         );
                       }
                     },
