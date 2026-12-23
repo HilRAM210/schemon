@@ -2,6 +2,8 @@
 /// tengah bar sesuai prototipe (tanpa notch).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -13,6 +15,7 @@ import '../../controllers/home_controller.dart';
 import '../../controllers/notifications_controller.dart';
 import '../../controllers/shell_controller.dart';
 import '../../controllers/types_controller.dart';
+import '../../services/connectivity_state.dart';
 import '../dashboard/dashboard_page.dart';
 import '../entries/entries_page.dart';
 import '../entries/entry_form_sheet.dart';
@@ -20,6 +23,7 @@ import '../home/home_page.dart';
 import '../notifications/notification_sheet.dart';
 import '../types/types_page.dart';
 import '../widgets/app_header.dart';
+import '../widgets/offline_banner.dart';
 import '../widgets/pressable.dart';
 
 class MainShell extends StatefulWidget {
@@ -29,11 +33,14 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   bool _refreshing = false;
   late final ShellController _shell = Get.find<ShellController>();
+  late final ConnectivityState _connectivity = Get.find<ConnectivityState>();
   late final Worker _tabWorker;
+  late final Worker _connectivityWorker;
+  Timer? _offlineRetryTimer;
   late final EntriesController _entries = Get.find<EntriesController>();
   late final TypesController _types = Get.find<TypesController>();
   late final DashboardController _dashboard = Get.find<DashboardController>();
@@ -56,10 +63,49 @@ class _MainShellState extends State<MainShell> {
         setState(() => _selectedIndex = index);
       }
     });
+    WidgetsBinding.instance.addObserver(this);
+    _connectivityWorker = ever<bool>(_connectivity.isOffline, (offline) {
+      if (offline) {
+        _scheduleOfflineRetry();
+      } else {
+        _stopOfflineRetry();
+      }
+    });
+    if (_connectivity.isOffline.value) _scheduleOfflineRetry();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Kembali ke aplikasi saat offline: langsung coba sinkron ulang.
+    if (state == AppLifecycleState.resumed &&
+        _connectivity.isOffline.value &&
+        !_refreshing) {
+      unawaited(_refreshActive());
+    }
+  }
+
+  void _scheduleOfflineRetry() {
+    if (_offlineRetryTimer != null) return;
+    _offlineRetryTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!mounted) return;
+      if (!_connectivity.isOffline.value) {
+        _stopOfflineRetry();
+        return;
+      }
+      if (!_refreshing) unawaited(_refreshActive());
+    });
+  }
+
+  void _stopOfflineRetry() {
+    _offlineRetryTimer?.cancel();
+    _offlineRetryTimer = null;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopOfflineRetry();
+    _connectivityWorker.dispose();
     _tabWorker.dispose();
     super.dispose();
   }
@@ -125,6 +171,11 @@ class _MainShellState extends State<MainShell> {
                 ),
                 badgeCount: _notifications.unreadCount.value,
               ),
+            ),
+            OfflineBanner(
+              connectivity: _connectivity,
+              onRetry: _refreshActive,
+              retrying: _refreshing,
             ),
             Expanded(
               child: IndexedStack(

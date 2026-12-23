@@ -14,6 +14,12 @@ class DbService implements ApiCache {
   static const _dbName = 'schemon.db';
   static const _dbVersion = 3;
 
+  /// Respons GET yang lebih tua dari ini dianggap kedaluwarsa (offline read
+  /// tidak memakai data basi), dan jumlah baris cache dibatasi agar tidak
+  /// membengkak oleh kombinasi query pencarian.
+  static const apiCacheTtl = Duration(days: 7);
+  static const apiCacheMaxRows = 500;
+
   Database? _database;
 
   Future<Database> get database async => _database ??= await _open();
@@ -66,23 +72,48 @@ class DbService implements ApiCache {
 
   @override
   Future<String?> read(String key) async {
-    final rows = await (await database).query(
+    final db = await database;
+    final rows = await db.query(
       'api_cache',
-      columns: ['payload'],
+      columns: ['payload', 'updated_at'],
       where: 'key = ?',
       whereArgs: [key],
       limit: 1,
     );
-    return rows.isEmpty ? null : rows.first['payload'] as String?;
+    if (rows.isEmpty) return null;
+    final rawUpdated = rows.first['updated_at'] as String? ?? '';
+    final updated = DateTime.tryParse(rawUpdated);
+    if (updated == null || DateTime.now().difference(updated) > apiCacheTtl) {
+      await db.delete('api_cache', where: 'key = ?', whereArgs: [key]);
+      return null;
+    }
+    return rows.first['payload'] as String?;
   }
 
   @override
   Future<void> write(String key, String payload) async {
-    await (await database).insert('api_cache', {
+    final db = await database;
+    final now = DateTime.now();
+    await db.insert('api_cache', {
       'key': key,
       'payload': payload,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': now.toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _pruneApiCache(db, now);
+  }
+
+  Future<void> _pruneApiCache(Database db, DateTime now) async {
+    final cutoff = now.subtract(apiCacheTtl).toIso8601String();
+    await db.delete('api_cache', where: 'updated_at < ?', whereArgs: [cutoff]);
+    final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM api_cache');
+    final count = (rows.isEmpty ? 0 : rows.first['c'] as int? ?? 0);
+    if (count > apiCacheMaxRows) {
+      await db.rawDelete(
+        'DELETE FROM api_cache WHERE key NOT IN '
+        '(SELECT key FROM api_cache ORDER BY updated_at DESC LIMIT ?)',
+        [apiCacheMaxRows],
+      );
+    }
   }
 
   @override
