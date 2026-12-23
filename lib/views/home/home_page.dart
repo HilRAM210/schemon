@@ -10,6 +10,7 @@ import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_colors.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
+import '../../services/connectivity_state.dart';
 import '../../models/enums.dart';
 import '../../models/user.dart';
 import '../../utils/constants.dart';
@@ -137,6 +138,9 @@ class HomePage extends StatelessWidget {
 
   Future<void> _confirmSignOut(BuildContext context) async {
     final auth = Get.find<AuthController>();
+    final offline =
+        Get.isRegistered<ConnectivityState>() &&
+        Get.find<ConnectivityState>().isOffline.value;
     final confirmed = await showAppBottomSheet<bool>(
       context: context,
       title: 'Keluar dari akun?',
@@ -151,8 +155,12 @@ class HomePage extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Jadwal dan riwayat tetap tersimpan di akun, kamu tidak '
-              'kehilangan data.',
+              offline
+                  ? 'Jadwal dan riwayat tetap tersimpan di akun. Kamu akan '
+                        'keluar dari perangkat ini sekarang; sesi di server '
+                        'dicabut saat tersambung ke internet.'
+                  : 'Jadwal dan riwayat tetap tersimpan di akun, kamu tidak '
+                        'kehilangan data.',
               style: Theme.of(sheetContext).textTheme.bodyMedium,
             ),
           ),
@@ -496,7 +504,16 @@ class _NicknameFieldState extends State<_NicknameField> {
       _saving = false;
       _editing = false;
     });
-    if (ok) showAppToast(context, 'Nama panggilan disimpan.');
+    if (ok) {
+      showAppToast(context, 'Nama panggilan disimpan.');
+    } else {
+      showAppToast(
+        context,
+        widget.controller.errorMessage.value ??
+            'Nama panggilan gagal disimpan. Coba lagi.',
+        long: true,
+      );
+    }
   }
 
   void _cancel() {
@@ -644,11 +661,22 @@ class _AppearanceCard extends StatelessWidget {
                     onChanged: (value) async {
                       final messenger = ScaffoldMessenger.of(context);
                       final ok = await controller.setTheme(value);
-                      if (!ok && context.mounted) {
+                      if (!context.mounted) return;
+                      if (!ok) {
                         messenger.showSnackBar(
-                          const SnackBar(
-                            content: Text('Tema gagal disimpan. Coba lagi.'),
+                          SnackBar(
+                            content: Text(
+                              controller.errorMessage.value ??
+                                  'Tema gagal disimpan. Coba lagi.',
+                            ),
                           ),
+                        );
+                      } else if (controller.themePending.value) {
+                        showAppToast(
+                          context,
+                          'Tema tersimpan di perangkat, akan disinkronkan '
+                          'saat online.',
+                          long: true,
                         );
                       }
                     },
@@ -763,7 +791,8 @@ class _AppearanceCard extends StatelessWidget {
                           if (!ok && context.mounted) {
                             showAppToast(
                               context,
-                              'Zona waktu gagal disimpan. Coba lagi.',
+                              controller.errorMessage.value ??
+                                  'Zona waktu gagal disimpan. Coba lagi.',
                               long: true,
                             );
                           }
@@ -922,8 +951,16 @@ class _ReminderCard extends StatelessWidget {
               selected: List<int>.from(user?.defaultRem ?? const [3, 1, 0]),
               onChanged: (value) async {
                 final ok = await controller.setDefaultRem(value);
-                if (ok && context.mounted) {
+                if (!context.mounted) return;
+                if (ok) {
                   showAppToast(context, 'Pengingat bawaan disimpan.');
+                } else {
+                  showAppToast(
+                    context,
+                    controller.errorMessage.value ??
+                        'Pengingat bawaan gagal disimpan. Coba lagi.',
+                    long: true,
+                  );
                 }
               },
             ),

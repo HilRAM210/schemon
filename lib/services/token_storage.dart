@@ -16,6 +16,8 @@ class TokenStorage {
   static const _kRefreshToken = 'refresh_token';
   static const _kUser = 'user_json';
   static const _kTheme = 'theme_pref';
+  static const _kThemePending = 'theme_pending';
+  static const _kPendingLogout = 'pending_logout_refresh_token';
 
   final FlutterSecureStorage _storage;
 
@@ -52,10 +54,35 @@ class TokenStorage {
     return null;
   }
 
-  /// Hapus token & profil; preferensi tema perangkat tetap diingat.
+  /// Tema lokal berubah saat offline dan belum tersinkron ke server.
+  Future<bool> readThemePending() async =>
+      await _storage.read(key: _kThemePending) == '1';
+
+  Future<void> saveThemePending(bool pending) =>
+      _storage.write(key: _kThemePending, value: pending ? '1' : '0');
+
+  Future<void> clearThemePending() => _storage.delete(key: _kThemePending);
+
+  /// Refresh token lama yang belum sempat dicabut di server saat logout
+  /// offline; di-retry saat aplikasi online lagi.
+  Future<String?> readPendingLogoutToken() =>
+      _storage.read(key: _kPendingLogout);
+
+  Future<void> savePendingLogoutToken(String refreshToken) =>
+      _storage.write(key: _kPendingLogout, value: refreshToken);
+
+  Future<void> clearPendingLogoutToken() =>
+      _storage.delete(key: _kPendingLogout);
+
+  /// Hapus token & profil; preferensi tema perangkat dan pending logout
+  /// dipertahankan agar tetap diingat / bisa dibersihkan saat online.
   Future<void> clear() async {
     final theme = await readTheme();
+    final pendingLogout = await readPendingLogoutToken();
     await _storage.deleteAll();
     if (theme != null) await saveTheme(theme);
+    if (pendingLogout != null && pendingLogout.isNotEmpty) {
+      await savePendingLogoutToken(pendingLogout);
+    }
   }
 }

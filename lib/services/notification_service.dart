@@ -154,19 +154,30 @@ class NotificationService {
     }
   }
 
-  /// Cabut pendaftaran perangkat di server lalu di FCM, dipanggil sebelum
-  /// logout. FID terakhir dipakai bila event onRegistered belum sempat datang.
+  /// Cabut pendaftaran perangkat di server (best-effort) lalu **selalu**
+  /// unregister FCM lokal + hapus notifikasi lokal, termasuk saat offline.
   Future<void> unregisterCurrentDevice() async {
-    if (!_available) return;
-    try {
-      final fid = _lastFid;
-      if (fid != null) await _userService.unregisterDevice(fid);
-      await FirebaseMessaging.instance.unregister();
-    } catch (e) {
-      // Token yang terlanjur tercatat dibersihkan server saat sesi berakhir.
-      debugPrint('[notifikasi] Cabut device gagal: $e');
+    final fid = _lastFid;
+    if (_available) {
+      try {
+        if (fid != null) await _userService.unregisterDevice(fid);
+      } catch (e) {
+        // Best-effort: FID lama tetap di-unregister lokal; row server akan
+        // dibersihkan saat push gagal (unregistered) atau prune TTL.
+        debugPrint('[notifikasi] Cabut device server gagal: $e');
+      }
+      try {
+        await FirebaseMessaging.instance.unregister();
+      } catch (e) {
+        debugPrint('[notifikasi] Unregister FCM lokal gagal: $e');
+      }
     }
     _lastFid = null;
+    try {
+      if (_initialized) await _local.cancelAll();
+    } catch (e) {
+      debugPrint('[notifikasi] Bersihkan notifikasi lokal gagal: $e');
+    }
   }
 
   Future<void> _registerDevice(String fid) async {

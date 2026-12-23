@@ -44,6 +44,8 @@ class AuthController extends GetxController {
   /// offline (profil terakhir tetap dipakai, sinkronisasi menyusul).
   Future<void> checkSession() async {
     status.value = AuthStatus.checking;
+    // Bersihkan sisa logout offline dari sesi sebelumnya bila sudah online.
+    unawaited(_authService.retryPendingLogout());
     final hasToken = await _tokenStorage.readRefreshToken() != null;
     if (!hasToken) {
       status.value = AuthStatus.unauthenticated;
@@ -68,6 +70,7 @@ class AuthController extends GetxController {
   Future<bool> signIn() async {
     isLoading.value = true;
     errorMessage = null;
+    unawaited(_authService.retryPendingLogout());
     try {
       user.value = await _authService.signInWithGoogle();
       status.value = AuthStatus.authenticated;
@@ -82,7 +85,8 @@ class AuthController extends GetxController {
   }
 
   Future<void> signOut() async {
-    // Cabut pendaftaran device sebelum token dicabut server.
+    // Local-first: selalu keluar dari perangkat walau offline. Unregister FCM
+    // lokal + cancel notifikasi tetap jalan; server best-effort.
     await Get.find<NotificationService>().unregisterCurrentDevice();
     await _authService.logout();
     await _finishSession();
@@ -90,10 +94,12 @@ class AuthController extends GetxController {
 
   /// Hapus akun permanen di server (konfirmasi "HAPUS"), lalu bersihkan sesi
   /// lokal dan cache offline seperti logout. Melempar [ApiException] bila
-  /// server menolak (mis. konfirmasi tidak valid).
+  /// server menolak (mis. konfirmasi tidak valid) atau jaringan gagal.
   Future<void> deleteAccount(String confirm) async {
-    await Get.find<NotificationService>().unregisterCurrentDevice();
+    // Hapus di server dulu: bila gagal, jangan sentuh apa pun di perangkat.
     await _userService.deleteAccount(confirm);
+    await _tokenStorage.clearPendingLogoutToken();
+    await Get.find<NotificationService>().unregisterCurrentDevice();
     await _tokenStorage.clear();
     await _finishSession();
   }

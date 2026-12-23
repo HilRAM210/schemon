@@ -13,6 +13,7 @@ import '../../controllers/entries_controller.dart';
 import '../../controllers/entry_actions_controller.dart';
 import '../../controllers/types_controller.dart';
 import '../../services/dashboard_service.dart';
+import '../../services/offline_store.dart';
 import '../../services/entries_service.dart';
 import '../../services/history_service.dart';
 import '../../services/types_service.dart';
@@ -73,7 +74,14 @@ class AppPages {
           ),
         );
         Get.put<TypesController>(TypesController(Get.find()));
-        Get.put<HomeController>(HomeController(Get.find()));
+        Get.put<HomeController>(
+          HomeController(
+            Get.find(),
+            offlineStore: Get.isRegistered<OfflineStore>()
+                ? Get.find<OfflineStore>()
+                : null,
+          ),
+        );
         Get.put<NotificationsController>(NotificationsController(Get.find()));
       }),
     ),

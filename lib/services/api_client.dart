@@ -12,17 +12,21 @@ import 'auth_interceptor.dart';
 import 'token_storage.dart';
 
 class ApiClient {
-  ApiClient(TokenStorage tokenStorage, {Dio? dio, this.cache})
-    : dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              baseUrl: kBaseUrl,
-              contentType: Headers.jsonContentType,
-              validateStatus: (status) =>
-                  status != null && status >= 200 && status < 300,
-            ),
-          ) {
+  ApiClient(
+    TokenStorage tokenStorage, {
+    Dio? dio,
+    this.cache,
+    this.onConnectivityChanged,
+  }) : dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               baseUrl: kBaseUrl,
+               contentType: Headers.jsonContentType,
+               validateStatus: (status) =>
+                   status != null && status >= 200 && status < 300,
+             ),
+           ) {
     this.dio.interceptors.add(
       AuthInterceptor(
         tokenStorage,
@@ -36,6 +40,10 @@ class ApiClient {
 
   /// Cache respons GET (mode offline); opsional agar mudah diganti di test.
   final ApiCache? cache;
+
+  /// Pelapor status koneksi: `true` bila koneksi baru saja berhasil, `false`
+  /// bila request gagal karena jaringan.
+  final void Function(bool online)? onConnectivityChanged;
 
   /// Dipanggil saat refresh token gagal, dipakai controller untuk paksa logout.
   void Function()? onSessionExpired;
@@ -93,9 +101,12 @@ class ApiClient {
   Future<dynamic> _send(Future<Response<dynamic>> Function() request) async {
     try {
       final response = await request();
+      onConnectivityChanged?.call(true);
       return _unwrap(response.data);
     } on DioException catch (e) {
-      throw _toApiException(e);
+      final error = _toApiException(e);
+      onConnectivityChanged?.call(!error.isNetworkError);
+      throw error;
     }
   }
 

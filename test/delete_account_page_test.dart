@@ -26,6 +26,9 @@ class _StubStorage implements TokenStorage {
   Future<void> clear() async {}
 
   @override
+  Future<void> clearPendingLogoutToken() async {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
@@ -117,6 +120,7 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.widgetWithText(AppButton, 'Hapus Akun'));
+    await tester.pump();
     await tester.pumpAndSettle();
 
     expect(users.calls, ['HAPUS']);

@@ -73,8 +73,12 @@ class AuthService {
           body: {'refreshToken': refreshToken},
         );
       }
-    } on ApiException {
-      // Dari sisi client logout selalu dianggap berhasil.
+    } on ApiException catch (error) {
+      // Logout lokal selalu berhasil; bila jaringan putus simpan token lama
+      // untuk dicabut saat aplikasi online lagi.
+      if (error.isNetworkError && refreshToken != null) {
+        await _tokenStorage.savePendingLogoutToken(refreshToken);
+      }
     }
     try {
       if (_googleInitialized) await GoogleSignIn.instance.signOut();
@@ -82,6 +86,23 @@ class AuthService {
       // Gagal memutus sesi Google tidak menghalangi logout lokal.
     }
     await _tokenStorage.clear();
+  }
+
+  /// Cabut sesi lama yang tertunda karena logout saat offline. Diam saja
+  /// bila masih offline; token yang sudah ditolak server dibuang.
+  Future<void> retryPendingLogout() async {
+    final token = await _tokenStorage.readPendingLogoutToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      await _api.post('/v1/auth/logout', body: {'refreshToken': token});
+      await _tokenStorage.clearPendingLogoutToken();
+    } on ApiException catch (error) {
+      if (!error.isNetworkError) {
+        await _tokenStorage.clearPendingLogoutToken();
+      }
+    } catch (_) {
+      // Coba lagi pada kesempatan berikutnya.
+    }
   }
 
   String _googleErrorMessage(GoogleSignInException e) {

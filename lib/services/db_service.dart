@@ -12,7 +12,7 @@ import 'api_cache.dart';
 
 class DbService implements ApiCache {
   static const _dbName = 'schemon.db';
-  static const _dbVersion = 2;
+  static const _dbVersion = 3;
 
   Database? _database;
 
@@ -27,9 +27,11 @@ class DbService implements ApiCache {
       onCreate: (db, version) async {
         await _createSchema(db, version);
         await _createApiCache(db);
+        await _createSnapshots(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createApiCache(db);
+        if (oldVersion < 3) await _createSnapshots(db);
       },
     );
   }
@@ -41,6 +43,26 @@ class DbService implements ApiCache {
         updated_at TEXT NOT NULL
       )
     ''');
+
+  Future<void> _createSnapshots(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS snapshot_meta (
+        resource TEXT PRIMARY KEY,
+        synced_at TEXT NOT NULL,
+        complete INTEGER NOT NULL,
+        count INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS snapshot_items (
+        resource TEXT NOT NULL,
+        id TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (resource, id)
+      )
+    ''');
+  }
 
   @override
   Future<String?> read(String key) async {
@@ -65,7 +87,10 @@ class DbService implements ApiCache {
 
   @override
   Future<void> clear() async {
-    await (await database).delete('api_cache');
+    final db = await database;
+    await db.delete('api_cache');
+    await db.delete('snapshot_items');
+    await db.delete('snapshot_meta');
   }
 
   Future<void> _createSchema(Database db, int version) async {

@@ -12,8 +12,10 @@ import '../controllers/shell_controller.dart';
 import '../services/api_client.dart';
 import '../services/db_service.dart';
 import '../services/auth_service.dart';
+import '../services/connectivity_state.dart';
 import '../services/deep_link_service.dart';
 import '../services/notification_service.dart';
+import '../services/offline_store.dart';
 import '../services/token_storage.dart';
 import '../services/user_service.dart';
 import 'notification_deep_link.dart';
@@ -62,12 +64,22 @@ class InitialBinding extends Bindings {
     if (!Get.isRegistered<TokenStorage>()) {
       Get.put<TokenStorage>(TokenStorage(), permanent: true);
     }
+    final connectivity = Get.put<ConnectivityState>(
+      ConnectivityState(),
+      permanent: true,
+    );
     Get.put<ApiClient>(
-      ApiClient(Get.find(), cache: Get.find<DbService>()),
+      ApiClient(
+        Get.find(),
+        cache: Get.find<DbService>(),
+        onConnectivityChanged: (online) =>
+            online ? connectivity.reportOnline() : connectivity.reportOffline(),
+      ),
       permanent: true,
     );
     Get.put<AuthService>(AuthService(Get.find(), Get.find()), permanent: true);
     Get.put<UserService>(UserService(Get.find()), permanent: true);
+    Get.put<OfflineStore>(SqliteOfflineStore(Get.find()), permanent: true);
     Get.put<NotificationService>(
       NotificationService(Get.find()),
       permanent: true,
