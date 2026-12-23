@@ -41,7 +41,9 @@ void main() {
     expect(find.text(message), findsOneWidget);
   }
 
-  testWidgets('swipe ke bawah menutup toast tanpa memicu aksi', (tester) async {
+  testWidgets('swipe ke bawah menutup toast tanpa jeda awal dan tanpa aksi', (
+    tester,
+  ) async {
     var actionCalls = 0;
     await openToast(
       tester,
@@ -49,10 +51,16 @@ void main() {
       onAction: () => actionCalls++,
     );
 
-    await tester.drag(find.text('Pesan uji'), const Offset(0, 90));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.drag(find.text('Pesan uji'), const Offset(0, 60));
+    final releaseY = tester.getTopLeft(find.text('Pesan uji')).dy;
 
+    // Beberapa saat setelah dilepas toast harus sudah bergerak turun, bukan
+    // diam dulu karena kurva dibalik.
+    await tester.pump(const Duration(milliseconds: 40));
+    final movingY = tester.getTopLeft(find.text('Pesan uji')).dy;
+    expect(movingY, greaterThan(releaseY + 4));
+
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('Pesan uji'), findsNothing);
     expect(actionCalls, 0);
   });

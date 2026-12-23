@@ -77,6 +77,7 @@ class _ToastViewState extends State<_ToastView> with TickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 180),
   )..forward();
 
   late final AnimationController _snapController = AnimationController(
@@ -113,6 +114,8 @@ class _ToastViewState extends State<_ToastView> with TickerProviderStateMixin {
     _timer?.cancel();
     _timer = null;
     if (!mounted) return;
+    // Pastikan mode keluar langsung tergambar sebelum animasi berjalan.
+    setState(() {});
     try {
       await _controller.reverse();
     } catch (_) {
@@ -189,13 +192,24 @@ class _ToastViewState extends State<_ToastView> with TickerProviderStateMixin {
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
-            final t = Curves.easeOutQuart.transform(_controller.value);
             final dragFade = 1 - (_dragDy / 180).clamp(0.0, 0.6);
-            final drop = (_dismissing ? 80.0 : 16.0) * (1 - t);
+            if (_dismissing) {
+              // Kurva keluar dihitung dari progress exit (bukan membalik
+              // easeOutQuart) agar langsung bergerak turun tanpa jeda awal.
+              final exit = Curves.easeOutCubic.transform(1 - _controller.value);
+              return Opacity(
+                opacity: ((1 - exit) * dragFade).clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, 80 * exit + _dragDy),
+                  child: child,
+                ),
+              );
+            }
+            final t = Curves.easeOutQuart.transform(_controller.value);
             return Opacity(
               opacity: (t * dragFade).clamp(0.0, 1.0),
               child: Transform.translate(
-                offset: Offset(0, drop + _dragDy),
+                offset: Offset(0, 16 * (1 - t) + _dragDy),
                 child: child,
               ),
             );
