@@ -9,6 +9,8 @@ import '../models/history_item.dart';
 import '../models/inputs.dart';
 import '../models/query_filters.dart';
 import '../models/schedule_type.dart';
+import '../repositories/entries_repository.dart';
+import '../repositories/types_repository.dart';
 import '../services/entries_service.dart';
 import '../services/history_service.dart';
 import '../services/types_service.dart';
@@ -20,14 +22,18 @@ class EntriesController extends GetxController {
   EntriesController(
     this._entriesService,
     this._typesService,
-    this._historyService,
-  );
+    this._historyService, {
+    this.repository,
+    this.typesRepository,
+  });
 
   static const pageSize = 20;
 
   final EntriesService _entriesService;
   final TypesService _typesService;
   final HistoryService _historyService;
+  final EntriesRepository? repository;
+  final TypesRepository? typesRepository;
   final entries = <Entry>[].obs;
 
   /// Data mode riwayat (filter "Selesai"): catatan pembayaran global dari
@@ -179,25 +185,27 @@ class EntriesController extends GetxController {
     final generation = _generation;
     try {
       if (!_typesLoaded) {
-        final loadedTypes = await _typesService.fetchAll();
+        final loadedTypes =
+            await (typesRepository?.fetchAll() ?? _typesService.fetchAll());
         if (generation != _generation) return;
         types.assignAll(loadedTypes);
         _typesLoaded = true;
       }
 
       if (isHistory) {
-        final result = await _historyService.fetchAll(
-          HistoryFilter(
-            q: _search.trim().isEmpty ? null : _search.trim(),
-            direction: direction.value,
-            typeIds: selectedTypeIds.isEmpty
-                ? null
-                : selectedTypeIds.toList(growable: false),
-            sort: _historySort,
-            limit: pageSize,
-            offset: reset ? 0 : historyItems.length,
-          ),
+        final filter = HistoryFilter(
+          q: _search.trim().isEmpty ? null : _search.trim(),
+          direction: direction.value,
+          typeIds: selectedTypeIds.isEmpty
+              ? null
+              : selectedTypeIds.toList(growable: false),
+          sort: _historySort,
+          limit: pageSize,
+          offset: reset ? 0 : historyItems.length,
         );
+        final result =
+            await (repository?.fetchHistory(filter) ??
+                _historyService.fetchAll(filter));
         if (generation != _generation) return;
         if (reset) {
           historyItems.assignAll(result.items);
@@ -207,20 +215,21 @@ class EntriesController extends GetxController {
         total.value = result.total;
         hasMore.value = result.hasMore;
       } else {
-        final result = await _entriesService.fetchAll(
-          EntryFilter(
-            q: _search.trim().isEmpty ? null : _search.trim(),
-            status: status.value,
-            direction: direction.value,
-            typeIds: selectedTypeIds.isEmpty
-                ? null
-                : selectedTypeIds.toList(growable: false),
-            // "old" hanya berlaku di mode riwayat.
-            sort: sort.value == 'old' ? 'due' : sort.value,
-            limit: pageSize,
-            offset: reset ? 0 : entries.length,
-          ),
+        final filter = EntryFilter(
+          q: _search.trim().isEmpty ? null : _search.trim(),
+          status: status.value,
+          direction: direction.value,
+          typeIds: selectedTypeIds.isEmpty
+              ? null
+              : selectedTypeIds.toList(growable: false),
+          // "old" hanya berlaku di mode riwayat.
+          sort: sort.value == 'old' ? 'due' : sort.value,
+          limit: pageSize,
+          offset: reset ? 0 : entries.length,
         );
+        final result =
+            await (repository?.fetchEntries(filter) ??
+                _entriesService.fetchAll(filter));
         if (generation != _generation) return;
         if (reset) {
           entries.assignAll(result.items);
@@ -282,27 +291,33 @@ class EntriesController extends GetxController {
   }) async {
     try {
       if (status == 'done') {
-        final result = await _historyService.fetchAll(
-          HistoryFilter(
-            q: _search.trim().isEmpty ? null : _search.trim(),
-            direction: direction,
-            typeIds: typeIds,
-            sort: 'new',
-            limit: 1,
-          ),
-        );
-        return result.total;
-      }
-      final result = await _entriesService.fetchAll(
-        EntryFilter(
+        final filter = HistoryFilter(
           q: _search.trim().isEmpty ? null : _search.trim(),
-          status: status,
           direction: direction,
           typeIds: typeIds,
-          sort: sort.value == 'old' ? 'due' : sort.value,
+          sort: 'new',
           limit: 1,
-        ),
+        );
+        final repo = repository;
+        if (repo != null) {
+          return await repo.countHistory(filter: filter);
+        }
+        final result = await _historyService.fetchAll(filter);
+        return result.total;
+      }
+      final filter = EntryFilter(
+        q: _search.trim().isEmpty ? null : _search.trim(),
+        status: status,
+        direction: direction,
+        typeIds: typeIds,
+        sort: sort.value == 'old' ? 'due' : sort.value,
+        limit: 1,
       );
+      final repo = repository;
+      if (repo != null) {
+        return await repo.countEntries(filter: filter);
+      }
+      final result = await _entriesService.fetchAll(filter);
       return result.total;
     } catch (_) {
       return -1;
@@ -310,9 +325,15 @@ class EntriesController extends GetxController {
   }
 
   Future<void> refreshTypes() async {
-    final loadedTypes = await _typesService.fetchAll();
+    final loadedTypes =
+        await (typesRepository?.fetchAll() ?? _typesService.fetchAll());
     types.assignAll(loadedTypes);
     _typesLoaded = true;
+  }
+
+  void _syncAfterMutation() {
+    final repo = repository;
+    if (repo != null) unawaited(repo.syncAfterMutation());
   }
 
   /// Setelah jadwal bertambah/berubah/terhapus, jumlah pemakaian tipe ikut
@@ -334,6 +355,7 @@ class EntriesController extends GetxController {
     await load();
     _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
+    _syncAfterMutation();
   }
 
   Future<void> updateEntry(String id, EntryUpdate input) async {
@@ -342,6 +364,7 @@ class EntriesController extends GetxController {
     await load();
     _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
+    _syncAfterMutation();
   }
 
   /// Nyalakan kilat hijau di kartu jadwal selama 1,5 detik.
@@ -361,6 +384,7 @@ class EntriesController extends GetxController {
     await load();
     _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
+    _syncAfterMutation();
     return result;
   }
 
@@ -371,14 +395,20 @@ class EntriesController extends GetxController {
     await load();
     _refreshDashboardAfterMutation();
     unawaited(_refreshTypesAfterMutation());
+    _syncAfterMutation();
     return result;
   }
 
   /// Ambil satu jadwal lengkap (dipakai membuka detail dari daftar riwayat).
-  Future<Entry> fetchEntry(String id) => _entriesService.fetch(id);
+  Future<Entry> fetchEntry(String id) =>
+      repository?.fetchEntry(id) ?? _entriesService.fetch(id);
+
+  /// Riwayat lengkap satu jadwal (fallback snapshot saat offline).
+  Future<EntryHistoryResult> fetchEntryHistory(String id) =>
+      repository?.fetchEntryHistory(id) ?? _entriesService.fetchHistory(id);
 
   Future<List<HistoryItem>> fetchRecentHistory(String id) async {
-    final result = await _entriesService.fetchHistory(id);
+    final result = await fetchEntryHistory(id);
     return result.items.take(4).toList(growable: false);
   }
 

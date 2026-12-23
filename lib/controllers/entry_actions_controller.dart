@@ -13,6 +13,7 @@ import '../models/enums.dart';
 import '../models/history_item.dart';
 import '../services/entries_service.dart';
 import '../services/history_service.dart';
+import '../services/offline_sync_service.dart';
 import '../utils/date_helper.dart';
 import 'dashboard_controller.dart';
 import 'entries_controller.dart';
@@ -31,11 +32,18 @@ class EntryActionsController extends GetxController {
   final EntriesController _entries;
   final DashboardController _dashboard;
 
+  void _syncOffline() {
+    if (Get.isRegistered<OfflineSyncService>()) {
+      unawaited(Get.find<OfflineSyncService>().syncAll(force: true));
+    }
+  }
+
   void _refresh(Entry entry) {
     _entries.updateLocalEntry(entry);
     unawaited(_entries.load());
     unawaited(_dashboard.load());
     _refreshNotifications();
+    _syncOffline();
   }
 
   /// Antrian pengingat ikut disegarkan setelah aksi jadwal: server otomatis
@@ -120,6 +128,7 @@ class EntryActionsController extends GetxController {
       unawaited(_entries.load());
       unawaited(_dashboard.load());
       _refreshNotifications();
+      _syncOffline();
     }
     return message;
   }
@@ -134,7 +143,7 @@ class EntryActionsController extends GetxController {
   Future<ActionResult> undoStop(Entry entry) => resume(entry);
 
   Future<EntryHistoryResult> fetchHistory(String entryId) =>
-      _entriesService.fetchHistory(entryId);
+      _entries.fetchEntryHistory(entryId);
 
   Future<HistoryActionResult> updateHistory(
     HistoryItem item, {
@@ -171,5 +180,6 @@ class EntryActionsController extends GetxController {
     unawaited(_entries.load());
     unawaited(_dashboard.load());
     _refreshNotifications();
+    _syncOffline();
   }
 }
